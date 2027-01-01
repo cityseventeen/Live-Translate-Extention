@@ -132,6 +132,21 @@ input:focus, select:focus { border-color: var(--accent); }
 
 .key-row input { flex: 1; min-width: 0; }
 
+#modelList {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 3px;
+  max-height: 12rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg);
+}
+#modelList li { padding: 5px 9px; font-size: 14px; overflow-wrap: anywhere; cursor: pointer; }
+#modelList li:not([aria-disabled]):hover, #modelList [aria-selected="true"] { background: var(--accent-hover); color: white; }
+#modelList [aria-disabled="true"] { color: var(--text-dim); cursor: default; }
+
 .btn-icon {
   flex: none;
   width: 42px;

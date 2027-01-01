@@ -3,6 +3,10 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.3.0] — 2027-01-01
+
+- Browse the assistant provider’s full model catalog in Options, including all Gemini pages. Filter IDs as you type and select with the mouse or keyboard; custom IDs and provider defaults remain available.
+
 ## [2.2.0] — 2027-01-01
 
 - Default to undelayed original audio unless dubbing was explicitly selected. Show the mode even while paused and allow switching from the panel. OpenAI same-language segments retain the speaker’s voice.

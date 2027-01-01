@@ -1,4 +1,5 @@
 import { loadSettings } from './settings.js';
+import { resetModelPicker } from './model-picker.js';
 
 // BCP-47 codes supported by the Live Translate model.
 const LANGUAGES = [
@@ -60,7 +61,7 @@ function showAssistant() {
   assistantProvider = field('assistantProvider').value;
   field('assistantKey').value = settings.assistantKeys[assistantProvider] || '';
   field('assistantModel').value = settings.assistantModels[assistantProvider] || '';
-  field('assistantModel').placeholder = assistantProvider === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash';
+  resetModelPicker();
 }
 
 field('provider').addEventListener('change', showProvider);

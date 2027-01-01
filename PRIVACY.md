@@ -7,6 +7,7 @@ L’estensione non usa server intermedi, telemetria o codice remoto. Il comando 
 | Dato | Dove va e quanto resta |
 |---|---|
 | Chiavi API e preferenze | `chrome.storage.local`, nel profilo Chrome e accessibile ai contesti fidati dell’estensione. La chiave di ogni servizio viene inviata soltanto all’endpoint del rispettivo provider. Le chiavi non sono sincronizzate da questa estensione. |
+| Ricerca del modello nelle opzioni | Aprendo i suggerimenti, il browser richiede il catalogo al servizio selezionato con la chiave dell’assistente. Le lettere che digiti per filtrarlo restano nel browser; l’elenco resta in memoria nella pagina delle opzioni. |
 | Audio della scheda | Durante la traduzione va direttamente a Google Gemini Live oppure alle API OpenAI di trascrizione, secondo l’opzione scelta. Con OpenAI anche il testo passa alle API di traduzione e sintesi di OpenAI. |
 | Studio in lingua originale | Il riascolto è locale (5, 15 o 30 secondi). Con una chiave assistente, il buffer in memoria può conservare fino a 5 minuti per l’analisi su richiesta, più l’eventuale ritardo di presentazione. Non viene scritto su disco; salti nella timeline e cambi di sorgente lo azzerano. La chiusura della sessione lo libera. |
 | Immagine ritardata | I fotogrammi del player accessibile sono messi in un buffer locale nella pagina. Non vengono salvati nell’archivio né inviati ai servizi. |

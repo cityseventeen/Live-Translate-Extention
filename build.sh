@@ -43,6 +43,7 @@ FILES=(
   options.html
   options.css
   options.js
+  model-picker.js
   panel.html
   panel.js
   notebook-panel.js

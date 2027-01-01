@@ -1,27 +1,61 @@
 import { INPUT_RATE, VOICE_RATE, decodeBase64, encodePCM, wavFile } from './audio.js';
 import { translationKey } from './settings.js';
 
-const GOOGLE = 'https://generativelanguage.googleapis.com/v1beta/models/';
+const GOOGLE_MODELS = 'https://generativelanguage.googleapis.com/v1beta/models';
+const GOOGLE = GOOGLE_MODELS + '/';
 const OPENAI = 'https://api.openai.com/v1/';
 const LIVE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 const LIVE_MODEL = 'models/gemini-3.5-live-translate-preview';
-const TEXT_MODELS = { gemini: 'gemini-2.5-flash', openai: 'gpt-4o-mini' };
+export const TEXT_MODELS = { gemini: 'gemini-2.5-flash', openai: 'gpt-4o-mini' };
 
 async function request(url, key, body, signal, service) {
   const form = body instanceof FormData;
-  const headers = url.startsWith(GOOGLE) ? { 'x-goog-api-key': key } : { Authorization: `Bearer ${key}` };
-  if (!form) headers['Content-Type'] = 'application/json';
+  const get = body === undefined;
+  const headers = url.startsWith(GOOGLE_MODELS) ? { 'x-goog-api-key': key } : { Authorization: `Bearer ${key}` };
+  if (!get && !form) headers['Content-Type'] = 'application/json';
   const res = await fetch(url, {
-    method: 'POST', headers, body: form ? body : JSON.stringify(body),
+    method: get ? 'GET' : 'POST', headers, body: form ? body : JSON.stringify(body),
     credentials: 'omit', redirect: 'error', cache: 'no-store',
     signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
   });
   if (!res.ok) {
-    const hint = [401, 403].includes(res.status) ? 'Controlla la chiave e i permessi.' :
+    const hint = ([401, 403].includes(res.status) || (get && res.status === 400)) ? 'Controlla la chiave e i permessi.' :
       res.status === 429 ? 'Controlla il credito o i limiti del tuo account.' : 'Verifica il modello e le opzioni del servizio.';
     throw new Error(`${service}: HTTP ${res.status}. ${hint}`);
   }
   return res;
+}
+
+export async function listAssistantModels(provider, key, signal) {
+  const google = provider === 'gemini';
+  if (!google && provider !== 'openai') throw new Error('Servizio modelli sconosciuto.');
+  const service = google ? 'Catalogo Gemini' : 'Catalogo OpenAI';
+  const url = new URL(google ? GOOGLE_MODELS : OPENAI + 'models');
+  if (google) url.searchParams.set('pageSize', '1000');
+  const models = new Map();
+  const tokens = new Set();
+  while (true) {
+    const res = await request(url.href, key, undefined, signal, service);
+    const page = await res.json();
+    const rows = google ? (page.models ?? []) : page.data;
+    if (!Array.isArray(rows)) throw new Error(`${service}: elenco non leggibile.`);
+    for (const row of rows) {
+      const name = google ? row?.name : row?.id;
+      if (typeof name !== 'string' || !name.trim()) continue;
+      const id = google ? name.replace(/^models\//, '') : name;
+      // OpenAI lists IDs without endpoint capabilities. Never discard an
+      // unfamiliar model (including private fine-tunes) based on its name.
+      const methods = row.supportedGenerationMethods;
+      const unsupported = google && Array.isArray(methods) && !methods.includes('generateContent');
+      models.set(id, { id, unsupported });
+    }
+    const token = google && page.nextPageToken;
+    if (!token) break;
+    if (typeof token !== 'string' || tokens.has(token)) throw new Error(`${service}: impossibile completare l’elenco.`);
+    tokens.add(token);
+    url.searchParams.set('pageToken', token);
+  }
+  return [...models.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
 
 export async function generateText(provider, key, model, instruction, messages, signal) {

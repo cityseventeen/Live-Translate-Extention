@@ -24,7 +24,9 @@ Su una diretta scegli **Studia in lingua originale** all’inizio dell’ascolto
 | Gemini Live | Flusso bidirezionale di parlato, trascrizione originale e tradotta; risposta vocale alle domande tramite Gemini TTS. | [Google AI Studio](https://aistudio.google.com/apikey) con accesso ai modelli Live/TTS. |
 | OpenAI | Trascrive brevi segmenti con `gpt-4o-mini-transcribe`, traduce con `gpt-4o-mini` e legge con `gpt-4o-mini-tts`. | [OpenAI Platform](https://platform.openai.com/api-keys) con accesso alle tre API. |
 
-Per l’assistente puoi abbinare **OpenAI** o **Gemini** a ciascuno dei due servizi vocali. È possibile indicare un modello di chat diverso nelle opzioni. Disponibilità, quote e costi dipendono dagli account API; non è necessario inserire chiavi nel codice.
+Per l’assistente puoi abbinare **OpenAI** o **Gemini** a ciascuno dei due servizi vocali. In **Opzioni → Modello di testo** premi **Mostra tutti** per vedere il catalogo del servizio con la chiave dell’assistente. Scrivendo anche solo `mini` o `flash` la lista si restringe subito. Scegli con un clic o con ↑/↓ e Invio, poi premi **Salva opzioni**. Puoi anche scrivere un ID a mano o lasciare il campo vuoto per il modello predefinito.
+
+Il catalogo OpenAI comprende anche modelli che non supportano la chat. Per Gemini, i modelli che non supportano `generateContent` sono indicati nella lista. Disponibilità, quote e costi dipendono dal tuo account.
 
 ## Il taccuino
 
@@ -67,7 +69,7 @@ La prima domanda usa l’ultimo minuto **fino all’immagine in pausa**. Le doma
 
 Le chiavi e l’archivio restano nel profilo Chrome. Solo i servizi scelti ricevono i dati necessari alla traduzione, alle domande, alla sintesi o all’analisi che hai attivato. Gli spezzoni per il replay restano in memoria. Dettagli: [PRIVACY.md](PRIVACY.md).
 
-Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.2.0.zip`. Se aggiorni un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni, trascrizioni e appunti.
+Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.3.0.zip`. Se aggiorni un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni, trascrizioni e appunti.
 
 ### Origine del codice
 
