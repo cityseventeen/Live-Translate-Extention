@@ -23,6 +23,43 @@ async function background(message) {
 
 initNotebook(background);
 
+function renderVoiceSource() {
+  const prefer = field('preferPageTranscript').checked;
+  let text = prefer ? 'Nel doppiaggio verrà preferito il testo con i tempi del video, quando disponibile.' : 'Il doppiaggio userà l’audio della scheda.';
+  if (active.mode === 'translation') {
+    if (!prefer) text = 'Doppiaggio dall’audio della scheda.';
+    else if (active.loadingTranscript) text = 'Caricamento della trascrizione del player…';
+    else if (active.voiceFromPage) text = `Doppiaggio dal testo · ${active.transcriptSource}.`;
+    else if (!active.transcriptSource) text = 'Nessuna trascrizione leggibile: doppiaggio dall’audio. Su YouTube puoi aprire «Mostra trascrizione».';
+  }
+  field('voice-source').textContent = text;
+}
+
+async function initTranscriptChoices() {
+  const keys = ['preferPageTranscript', 'videoOverview'];
+  const saved = await chrome.storage.local.get(keys);
+  for (const key of keys) {
+    const input = field(key);
+    input.checked = saved[key] === true;
+    input.disabled = false;
+    input.onchange = async () => {
+      try {
+        await chrome.storage.local.set({ [key]: input.checked });
+        await background({ type: 'apply-settings' });
+      } catch (error) {
+        input.checked = (await chrome.storage.local.get(key))[key] === true;
+        errorMessage(error);
+      }
+      renderVoiceSource();
+    };
+  }
+  chrome.storage.local.onChanged.addListener(changes => {
+    for (const key of keys) if (changes[key]) field(key).checked = changes[key].newValue === true;
+    renderVoiceSource();
+  });
+  renderVoiceSource();
+}
+
 async function initDelays() {
   const delays = await loadDelays();
   for (const key of Object.keys(delayChoices)) {
@@ -68,6 +105,7 @@ function renderState(state = {}) {
       state.requestedDelay ? 'Ritardo immagine non disponibile per questo player. Doppiaggio in diretta.' : 'Video originale, senza ritardo.';
   }
   field('sync').textContent = sync;
+  renderVoiceSource();
   field('dubbing-delay').hidden = state.mode !== 'translation';
   const total = state.id ? `Ritardo effettivo: ${state.delay} s. ` : '';
   field('delay-status').textContent = total + (state.requestedDelay && !state.delay ? 'Il player non supporta il ritardo. ' : '') +
@@ -257,6 +295,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
 });
 
 initDelays().catch(errorMessage);
+initTranscriptChoices().catch(errorMessage);
 Promise.all([refreshInsights(), refreshQuestions()]).catch(errorMessage);
 try {
   renderState(await background({ type: 'state' }));

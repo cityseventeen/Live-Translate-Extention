@@ -3,8 +3,11 @@ import { passageInterval } from './settings.js';
 import { cueText } from './transcripts.js';
 
 function findingsArticle(row) {
-  const parts = [`<article><p><strong>${passageInterval(row.clock, row.start, row.end)}</strong></p>`];
+  const source = row.pageTitle && row.pageTitle !== row.title ? ` · ${escapeHtml(row.pageTitle)}` : '';
+  const parts = [`<article><p><strong>${passageInterval(row.clock, row.start, row.end)}</strong>${source}</p>`];
   if (row.topic) parts.push(`<p>${escapeHtml(row.topic)}</p>`);
+  if (row.topics?.length) parts.push('<ul>', ...row.topics.map(t =>
+    `<li>${passageInterval(row.clock, t.start, t.end)} · ${escapeHtml(t.text)}</li>`), '</ul>');
   for (const ref of row.references) {
     const kind = ref.kind === 'tool' ? 'Strumento' : 'Fonte';
     parts.push(`<p>${kind}: <strong>${escapeHtml(ref.name)}</strong> · ${passageInterval(row.clock, ref.start, ref.end)}</p>`,
@@ -26,6 +29,17 @@ function sessionSection(session, number) {
     }
   }
   if (session.insights.length) {
+    const summaries = new Map();
+    for (const row of session.insights.slice().sort((a, b) => a.batch - b.batch)) {
+      if (row.summary) summaries.set(`${row.pageKey || ''}:${row.origin || 'live'}`, row);
+    }
+    if (summaries.size) {
+      parts.push('<h3>Riepilogo del video</h3>');
+      for (const row of summaries.values()) {
+        const title = row.pageTitle && row.pageTitle !== session.title ? `${escapeHtml(row.pageTitle)} · ` : '';
+        parts.push(`<p><strong>${title}${row.origin === 'page' ? 'Trascrizione della pagina' : 'Passaggi ascoltati'}</strong> · ${escapeHtml(row.summary)}</p>`);
+      }
+    }
     parts.push('<h3>Argomenti, strumenti e fonti citate</h3>');
     for (const row of session.insights.sort((a, b) => a.batch - b.batch)) parts.push(findingsArticle(row));
   }

@@ -44,6 +44,8 @@ FILES=(
   providers.js
   fal-endpoints.js
   media.js
+  page-transcript.js
+  transcript-voice.js
   content.js
   content.css
   offscreen.html

@@ -54,7 +54,7 @@ export class StudySuggestions {
       this.offered?.();
     }
     const insights = this.session.insights;
-    if (this.session.media.paused || (insights?.automatic && insights.available) || this.now < this.nextAt) return;
+    if (this.session.media.paused || (insights?.listeningAutomatically && insights.available) || this.now < this.nextAt) return;
     this.start();
   }
 

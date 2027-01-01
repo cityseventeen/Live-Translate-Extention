@@ -17,6 +17,8 @@
     <div class="buttons"><button id="toggle" disabled>Pausa</button><button id="replay" disabled>Riascolta 15 s</button></div>
     <button id="switch-mode" type="button" hidden>Ascolta l’originale</button>
     <button id="retry-voice" type="button" hidden>Riprova doppiaggio</button>
+    <label class="checkbox"><input type="checkbox" id="preferPageTranscript" disabled>Preferisci la trascrizione della pagina per il doppiaggio</label>
+    <p id="voice-source" class="hint" role="status"></p>
   </section>
   <section id="suggestions" class="card" aria-labelledby="suggestion-heading" hidden>
     <h2 id="suggestion-heading">Collegamenti di studio · Jev</h2>
@@ -49,9 +51,12 @@
     </form>
   </section>
   <section class="card" aria-labelledby="insights-heading">
-    <h2 id="insights-heading">Argomento e riferimenti citati</h2>
+    <h2 id="insights-heading">Riepilogo del video</h2>
+    <label class="checkbox"><input type="checkbox" id="videoOverview" disabled>Compila automaticamente sintesi, argomenti, strumenti e fonti</label>
+    <p class="hint">Se disponibile, invia all’assistente la trascrizione della pagina, anche oltre il punto che stai guardando. Altrimenti aggiorna il riepilogo mentre ascolti. La scelta vale anche per le prossime sessioni.</p>
+    <p id="overview-status" role="status"></p>
     <button id="analyze" disabled>Analizza fino a qui</button>
-    <label class="checkbox"><input id="auto-analysis" type="checkbox" disabled>Analizza automaticamente questa sessione</label>
+    <label class="checkbox"><input id="auto-analysis" type="checkbox" disabled>Analizza automaticamente questa sessione solo dal punto di ascolto</label>
     <p class="hint">Il pulsante invia solo il nuovo passaggio disponibile (fino a 5 minuti). L’automatico esamina il parlato successivo in blocchi di circa 15 s. In originale viene inviato l’audio; nel doppiaggio il testo già trascritto.</p>
     <div class="delay-row"><label for="studyDelaySeconds">Ritardo aggiuntivo per l’analisi</label><select id="studyDelaySeconds" disabled></select></div>
     <div class="delay-row" id="dubbing-delay" hidden><label for="delaySeconds">Ritardo per il doppiaggio</label><select id="delaySeconds" disabled></select></div>
@@ -59,9 +64,15 @@
     <p id="analysis-status" role="status"></p>
     <p id="live-topic" class="scroll-output" tabindex="0" role="status" hidden></p>
     <label for="insight-source">Risultati per sessione</label><select id="insight-source"></select>
-    <div class="scroll-output" id="insight-results" tabindex="0" role="region" aria-label="Argomento, strumenti e fonti citate">
-      <p id="insight-topic"></p>
-      <ul id="references"></ul>
+    <div id="insight-video-choice" hidden><label for="insight-video">Video della sessione</label><select id="insight-video"></select></div>
+    <div class="scroll-output" id="insight-results" tabindex="0" role="region" aria-label="Sintesi, argomenti, strumenti e fonti citate">
+      <h3>Sintesi</h3><p id="overview-summary"></p>
+      <h3>Argomenti</h3><ol id="overview-topics"></ol>
+      <p id="insight-topic" class="hint"></p>
+      <div id="references">
+        <h3>Strumenti citati</h3><ul id="cited-tools"></ul><p id="no-tools" class="hint">Nessuno strumento citato nei passaggi analizzati.</p>
+        <h3>Fonti citate</h3><ul id="cited-sources"></ul><p id="no-sources" class="hint">Nessuna fonte citata nei passaggi analizzati.</p>
+      </div>
     </div>
     <button id="delete-insights" disabled>Elimina questi risultati</button>
   </section>

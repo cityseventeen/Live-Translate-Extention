@@ -223,9 +223,12 @@ export class VoicePlayback {
     this.next = 0;
   }
 
-  schedule(bytes, due, rateHz) {
+  schedule(bytes, due, rateHz, deadline) {
     const now = this.context.currentTime;
     const buffer = voiceBuffer(this.context, bytes, rateHz);
+    // Caption speech has a known slot on the video timeline. Do not leave an
+    // old utterance queued beyond the end of the next caption (e.g. at 2×).
+    if (deadline != null && this.next > Math.max(now, deadline)) this.discardQueued();
     if (this.next > 0 && now > this.next && now - this.next < 1.5) {
       this.lead = Math.min(this.maxLead, this.lead + 0.2);
       this.lastAdjustment = now;
@@ -233,9 +236,11 @@ export class VoicePlayback {
       this.lead = Math.max(this.minLead, this.lead - 0.1);
       this.lastAdjustment = now;
     }
-    const start = Math.max(due, this.next > now ? this.next : now + this.lead);
+    const lead = deadline == null ? this.lead : 0.01;
+    const start = Math.max(due, this.next > now ? this.next : now + lead);
     const backlog = start - Math.max(now + this.lead, due);
-    const rate = backlog > 3 ? 1.12 : backlog > 1.5 ? 1.06 : 1;
+    const rate = deadline != null ? Math.max(1, Math.min(2, buffer.duration / Math.max(0.1, deadline - start))) :
+      backlog > 3 ? 1.12 : backlog > 1.5 ? 1.06 : 1;
     const node = play(this.context, this.nodes, buffer, start, rate);
     this.next = start + buffer.duration / rate;
     this.history.push({ buffer, start, rate, node, offset: 0, duration: buffer.duration });

@@ -19,13 +19,18 @@
   let original = false;
   let nativeReplay;
   const playerKeys = new WeakMap();
+  const transcripts = new PageTranscriptReader();
+  let transcriptLanguage = '';
+  let acknowledgedTranscript;
   let noteToast;
   let noteTimer;
 
   function playerKey(player) {
     if (!player) return null;
     const source = player.srcObject || player.currentSrc;
-    const page = player.ownerDocument.location.href;
+    const url = new URL(player.ownerDocument.location.href);
+    const video = url.pathname === '/watch' && /(^|\.)youtube\.com$/.test(url.hostname) && url.searchParams.get('v');
+    const page = video ? `${url.origin}/watch?v=${video}` : url.href;
     let saved = playerKeys.get(player);
     if (!saved || saved.source !== source || saved.page !== page) {
       saved = { source, page, key: crypto.getRandomValues(new Uint32Array(4)).join('-') };
@@ -40,6 +45,22 @@
       if (time >= player.seekable.start(i) && time <= player.seekable.end(i)) return true;
     }
     return false;
+  }
+
+  const pageEpoch = (epoch, key) => epoch && key ? `${epoch}:${key}` : epoch;
+
+  function pageSnapshot(snapshot, force = false) {
+    const player = media?.player;
+    snapshot.pageKey = playerKey(player);
+    snapshot.pageTitle = player?.ownerDocument.title || '';
+    snapshot.epoch = pageEpoch(snapshot.epoch, snapshot.pageKey);
+    let transcript = null;
+    if (transcriptLanguage) {
+      try { transcript = transcripts.read(player, snapshot.pageKey, transcriptLanguage); }
+      catch { /* an unreadable track must not interrupt player controls or audio */ }
+    }
+    if (force || acknowledgedTranscript !== transcript) snapshot.pageTranscript = transcript;
+    return snapshot;
   }
 
   function cancelNativeReplay() {
@@ -98,9 +119,10 @@
     }
     const heading = youtube && document.querySelector('h1.ytd-video-primary-info-renderer yt-formatted-string, #title h1, h1.title');
     const title = heading?.textContent?.trim() || (youtube ? document.title.replace(/ - YouTube$/, '') : document.title);
+    const key = playerKey(player);
     return {
-      title, href: youtube ? location.href : null, sessionId, epoch: media?.epoch,
-      visible: Number.isFinite(visible) ? visible : null, playerKey: playerKey(player),
+      title, href: youtube ? location.href : null, sessionId, epoch: pageEpoch(media?.epoch, key),
+      visible: Number.isFinite(visible) ? visible : null, playerKey: key,
       seekable: canSeek(player, visible),
       onDemand: Number.isFinite(player?.duration) && player.duration > 0 && !player.srcObject &&
         !location.pathname.startsWith('/live/') && !document.querySelector('#movie_player.ytp-live, ytd-watch-flexy[is-live]'),
@@ -214,10 +236,13 @@
       return;
     }
     if (message.type === 'attach') {
+      transcriptLanguage = message.transcriptLanguage || '';
+      if (!transcriptLanguage) transcripts.close();
       if (sessionId !== message.id) {
         media?.close();
         removeOverlay();
         sessionId = message.id;
+        acknowledgedTranscript = undefined;
         original = message.mode === 'original';
         status = 'starting';
         media = new LiveTranslateMedia(message.delay, snapshot => {
@@ -225,8 +250,13 @@
             setStatus('on', runningStatus(snapshot.paused));
           }
           paused = snapshot.paused;
+          const epoch = snapshot.epoch;
+          pageSnapshot(snapshot);
           chrome.runtime.sendMessage({ target: 'offscreen', type: 'media', id: sessionId, media: snapshot }).then(reply => {
-            if (!reply?.ok || sessionId !== message.id || media?.epoch !== snapshot.epoch) return;
+            if (typeof reply?.value !== 'string' || sessionId !== message.id || media?.epoch !== epoch) return;
+            // The first report may arrive before capture starts. Keep sending
+            // the timeline until the active offscreen session acknowledges it.
+            if ('pageTranscript' in snapshot) acknowledgedTranscript = snapshot.pageTranscript;
             const text = reply.value ? `Argomento: ${reply.value}` : '';
             if (topicEl.textContent !== text) {
               ensureOverlay();
@@ -239,7 +269,7 @@
       } else {
         media.setDelay(message.delay);
       }
-      respond(media.snapshot());
+      respond(pageSnapshot(media.snapshot(), true));
       return;
     }
     if (!sessionId || message.id !== sessionId) return;
@@ -250,12 +280,12 @@
       return;
     }
     if (message.type === 'snapshot') {
-      respond(media.snapshot());
+      respond(pageSnapshot(media.snapshot()));
       return;
     }
     if (message.type === 'control') {
       cancelNativeReplay();
-      media.control(message.action).then(snapshot => respond({ media: snapshot }), error => respond({ error: error.message }));
+      media.control(message.action).then(snapshot => respond({ media: pageSnapshot(snapshot) }), error => respond({ error: error.message }));
       return true;
     }
     if (message.type === 'notice') {
@@ -275,6 +305,8 @@
         case 'stopped':
           cancelNativeReplay();
           media.close();
+          transcripts.close();
+          acknowledgedTranscript = undefined;
           sessionId = media = null;
           if (message.state === 'stopped') {
             removeOverlay();

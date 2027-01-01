@@ -8,6 +8,8 @@ export const defaults = {
   openaiKey: '',
   targetLanguageCode: 'it',
   echoTargetLanguage: false,
+  preferPageTranscript: false,
+  videoOverview: false,
   bufferMode: 'balanced',
   delaySeconds: 5,
   studyDelaySeconds: 0,
@@ -51,6 +53,7 @@ export async function loadSettings() {
 export function sessionSettings(saved, mode = saved.startMode) {
   const { targetLanguageCode, echoTargetLanguage, delaySeconds, studyDelaySeconds, replaySeconds, bufferMode } = saved;
   return { mode, targetLanguageCode, echoTargetLanguage, delaySeconds, studyDelaySeconds, replaySeconds, bufferMode,
+    preferPageTranscript: saved.preferPageTranscript === true, videoOverview: saved.videoOverview === true,
     ...sessionServices(saved.services, mode) };
 }
 

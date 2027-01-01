@@ -86,7 +86,15 @@ function* sourceRows({ questions, notes, materials, answers = [], sessions = [],
   for (const row of insights) {
     const source = { sessionId: row.sessionId, title: row.title, createdAt: row.startedAt, time: row.start, end: row.end };
     const id = `analysis:${row.sessionId}:${row.epoch}:${row.batch}`;
+    if (row.summary) yield* excerpts({ ...source, id: `${id}:summary`, kind: 'summary', end: row.summaryEnd ?? row.end,
+      location: `Sintesi · ${passageInterval(row.clock, row.start, row.summaryEnd ?? row.end)}` }, row.summary);
     yield* excerpts({ ...source, id: `${id}:topic`, kind: 'topic', location: `Argomento · ${passageInterval(row.clock, row.start, row.end)}` }, row.topic);
+    for (const [i, t] of (row.topics || []).entries()) {
+      // A topic label is inferred from the batch; only a literal quotation
+      // below can safely be used before the whole batch has been watched.
+      yield* excerpts({ ...source, id: `${id}:topic:${i}`, kind: 'topic', time: t.start, end: row.end,
+        location: `Argomento · ${passageInterval(row.clock, t.start, t.end)}` }, t.text);
+    }
     for (const [i, ref] of (row.references || []).entries()) {
       const time = ref.start ?? row.start, end = ref.end ?? row.end;
       const label = ref.kind === 'tool' ? 'Strumento' : 'Fonte';

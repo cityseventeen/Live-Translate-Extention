@@ -24,6 +24,8 @@ Su una diretta scegli **Studia in lingua originale** all’inizio dell’ascolto
 | Gemini Live | Flusso bidirezionale di parlato, trascrizione originale e tradotta; risposta vocale alle domande tramite Gemini TTS. | [Google AI Studio](https://aistudio.google.com/apikey) con accesso ai modelli Live/TTS. |
 | OpenAI | Trascrive brevi segmenti con il servizio scelto, traduce con `gpt-4o-mini` e legge con il modello vocale selezionato. | [OpenAI Platform](https://platform.openai.com/api-keys); la trascrizione può avere una chiave distinta. |
 
+Nel pannello puoi attivare **Preferisci la trascrizione della pagina per il doppiaggio**, anche durante la visione. Con sottotitoli del player o una trascrizione con tempi, la voce segue il punto del video: il testo italiano va direttamente alla sintesi vocale se la lingua è riconosciuta; il testo straniero viene prima tradotto. La lingua di destinazione è l’italiano salvo una tua scelta diversa nelle Opzioni. Su YouTube l’estensione può aprire **Mostra trascrizione**. Se il testo non è accessibile, usa l’audio; se arriva più tardi, passa al testo. Spegnendo la preferenza forzi sempre il doppiaggio dall’audio, senza riavviare la sessione.
+
 Per **risposte e analisi** puoi usare OpenAI, Gemini, **OpenRouter** o **fal.ai**. In **Opzioni → Modello di testo**, premi **Mostra tutti** e cerca anche solo una parte dell’ID. Scegli con un clic o con ↑/↓ e Invio, oppure scrivi l’ID a mano.
 
 Per **trascrivere**, *Automatico* segue l’assistente in originale e il servizio vocale nel doppiaggio OpenAI. Puoi invece scegliere chiave e modello di OpenAI, Gemini, OpenRouter (catalogo speech-to-text) o fal.ai. Gemini Live fornisce già la propria trascrizione durante il doppiaggio.
@@ -77,9 +79,11 @@ In **Domande sul passaggio**, ogni domanda con la sua risposta viene salvata aut
 
 In cima al pannello, **Esporta tutto** scarica un unico HTML leggibile offline: tutte le domande e risposte, gli argomenti, le fonti e gli strumenti con le loro citazioni, le trascrizioni salvate (originale e traduzione) e gli appunti, anche quelli presi senza avviare una sessione. L’esportazione comprende l’intero archivio, indipendentemente dai filtri e dalle sessioni selezionate. I risultati lunghi scorrono all’interno di ciascuna sezione.
 
-## Argomento e riferimenti citati
+## Riepilogo del video
 
-La sezione sotto **Taccuino** conserva per sessione l’argomento dell’ultimo passaggio analizzato e gli strumenti o le fonti nominate. Per ogni nome mostra la frase della trascrizione e l’intervallo del passaggio: non sono timecode parola per parola. I nomi ripetuti compaiono una sola volta nella lista. La trascrizione automatica può sbagliare un nome proprio.
+Sotto **Taccuino** attiva **Compila automaticamente sintesi, argomenti, strumenti e fonti**. Se la pagina espone la trascrizione, l’assistente prepara il riepilogo anche a video fermo, includendo i passaggi successivi. In sua assenza la sintesi cresce con il parlato ascoltato, in blocchi di circa 15 secondi: in originale occorre la trascrizione audio; in doppiaggio si riusa il testo già ottenuto. Il riepilogo e la preferenza di doppiaggio sono indipendenti, inizialmente spenti e ricordati per le sessioni successive.
+
+Ritrovi la sintesi, gli argomenti e le liste distinte di strumenti e fonti anche dopo lo stop e in **Esporta tutto**. Per ogni nome il pannello mostra la citazione originale e l’intervallo del passaggio. I nomi ripetuti compaiono una sola volta per lista. La trascrizione automatica può sbagliare un nome proprio.
 
 - **Analizza fino a qui**: un clic, anche durante la riproduzione. Analizza il parlato non ancora esaminato nella finestra degli ultimi **5 minuti**, fino all’immagine visibile. Non invia di nuovo il passaggio se premi due volte nello stesso punto. In originale usa l’audio conservato in memoria; nel doppiaggio riusa il testo originale già trascritto.
 - **Analizza automaticamente questa sessione**: spento a ogni nuova sessione. Quando lo attivi esamina il nuovo parlato a blocchi di circa **15 s**, con una sola analisi in corso. Puoi spegnerlo dal pannello. In originale un blocco parlato può comportare una chiamata per trascrivere e una per estrarre i riferimenti; nel doppiaggio serve solo la seconda.
@@ -111,7 +115,7 @@ La prima domanda usa l’ultimo minuto **fino all’immagine in pausa**. Le doma
 
 Le chiavi e l’archivio restano nel profilo Chrome. Solo i servizi scelti ricevono i dati necessari alla traduzione, alle domande, alla sintesi o all’analisi che hai attivato. Gli spezzoni per il replay restano in memoria. Dettagli: [PRIVACY.md](PRIVACY.md).
 
-Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.7.1.zip`. Se aggiorni il codice di un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e archivio.
+Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.8.0.zip`. Se aggiorni il codice di un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e archivio.
 
 ### Origine del codice
 

@@ -6,6 +6,7 @@ import { saveSession, saveCue, saveQuestion, readContext, cueText } from './tran
 import { ANALYSIS_WINDOW, SessionInsights } from './insights.js';
 import { presentationDelay, translationKey } from './settings.js';
 import { StudySuggestions } from './study-suggestions.js';
+import { TranscriptVoice } from './transcript-voice.js';
 
 let session = null;
 const send = message => chrome.runtime.sendMessage(message).catch(() => {});
@@ -20,6 +21,8 @@ function state(s) {
     id: s.id, title: s.title, mode: s.settings.mode, tabId: s.tabId, paused: s.media.paused, hasMedia: s.media.hasMedia,
     delay: s.media.delay, requestedDelay: presentationDelay(s.settings, s.settings.mode), replaySeconds: s.settings.replaySeconds,
     studyDelay: s.settings.studyDelaySeconds, hasAssistant: !!s.settings.assistantKey, insights: s.insights?.state(), suggestions: s.suggestions?.state(),
+    pageKey: s.media.pageKey, pageTitle: s.media.pageTitle, transcriptSource: s.pageTranscript?.cues.length ? s.pageTranscript.source : '',
+    voiceFromPage: s.translator instanceof TranscriptVoice, loadingTranscript: s.voiceRoute === 'loading',
     revision: s.revision, status: s.status, busy: !!s.question, turns: s.turns, notice: s.notice,
   };
 }
@@ -69,8 +72,10 @@ function newCue(s, mark) {
       write.finally(() => s.writes.delete(write));
       s.captions.set(cue.index, { cue, at: mark.at });
     },
-    voice(bytes, rate, offset) {
-      if (current() && !s.stopping && bytes.length >= 2) s.playback.schedule(bytes, mark.at + s.media.delay + offset, rate);
+    voice(bytes, rate, offset, seconds) {
+      if (!current() || s.stopping || bytes.length < 2) return;
+      const due = mark.at + s.media.delay + offset;
+      s.playback.schedule(bytes, due, rate, seconds == null ? undefined : due + seconds);
     },
   };
 }
@@ -87,10 +92,31 @@ function showDueCaptions(s) {
   }
 }
 
+function voiceRoute(s) {
+  if (!s.settings.preferPageTranscript || !s.media.hasMedia || !s.pageTranscript) return 'audio';
+  if (s.pageTranscript.loading) return 'loading';
+  return s.pageTranscript.cues.length ? s.pageTranscript.key : 'audio';
+}
+
+function discardVoice(s) {
+  s.translator?.close();
+  s.translator = null;
+  s.voiceRoute = null;
+  s.packets.used = 0;
+  s.playback.discardQueued();
+  s.captions.clear();
+}
+
 function connect(s) {
-  if (s.translator) return;
-  if (!translationKey(s.settings) || (s.settings.provider === 'openai' && !s.settings.asrKey)) {
-    waitForVoice(s, 'Seleziona nelle Opzioni le chiavi per il doppiaggio e la trascrizione.');
+  if (s.translator || s.stopping) return;
+  s.voiceRoute = voiceRoute(s);
+  if (s.voiceRoute === 'loading') {
+    s.status = 'starting';
+    publish(s);
+    return;
+  }
+  if (!translationKey(s.settings) || (s.voiceRoute === 'audio' && s.settings.provider === 'openai' && !s.settings.asrKey)) {
+    waitForVoice(s, s.voiceRoute === 'audio' ? 'Seleziona nelle Opzioni le chiavi per il doppiaggio e la trascrizione.' : 'Seleziona la chiave per la voce nelle Opzioni.');
     return;
   }
   const status = value => {
@@ -110,13 +136,18 @@ function connect(s) {
     publish(s);
   };
   s.status = 'starting';
-  s.translator = openTranslator(s.settings, {
+  const sink = {
     ready: () => status('running'),
     reconnecting: () => status('reconnecting'),
     anchor: () => anchor(s),
     cue: mark => newCue(s, mark),
     fail: error => waitForVoice(s, error.message),
-  });
+  };
+  if (s.voiceRoute === 'audio') s.translator = openTranslator(s.settings, sink);
+  else {
+    s.translator = new TranscriptVoice(s.settings, sink);
+    sink.ready();
+  }
 }
 
 function waitForVoice(s, text) {
@@ -140,7 +171,7 @@ function packet(s, pcm, voiced) {
     return;
   }
   if (!s.translator && s.status !== 'configuration') connect(s);
-  s.translator?.push(pcm, voiced, mark);
+  if (s.voiceRoute === 'audio') s.translator?.push(pcm, voiced, mark);
 }
 
 function heardOriginal(s) {
@@ -193,16 +224,20 @@ function cancelStudy(s, clearTurns) {
   }
 }
 
-async function applyMedia(s, media) {
+async function applyMedia(s, snapshot) {
+  const { pageTranscript, ...media } = snapshot;
   const old = s.media;
   if (s.stopping || media.sampledAt < old.sampledAt) return;
-  const reset = old.epoch !== media.epoch;
+  const reset = old.epoch !== media.epoch || old.pageKey !== media.pageKey;
   const hold = old.paused !== media.paused;
   const changed = reset || hold || old.delay !== media.delay || old.hasMedia !== media.hasMedia;
   if (s.packets && !reset && ((!old.paused && media.paused) || (!old.ended && media.ended))) {
     s.packets.flush((pcm, voiced) => packet(s, pcm, voiced));
-    s.translator?.flush();
+    s.translator?.flush?.();
   }
+  const previousTranscript = s.pageTranscript;
+  if (pageTranscript !== undefined) s.pageTranscript = pageTranscript;
+  else if (media.pageKey !== old.pageKey) s.pageTranscript = null;
   s.media = media;
   syncOriginalOutput(s, reset);
   if (!s.playback) return;
@@ -218,11 +253,18 @@ async function applyMedia(s, media) {
     // actual input packet from the new position, not for every slider movement.
     s.translator?.close();
     s.translator = null;
+    s.voiceRoute = null;
     background(s, 'caption', { input: '', output: '' });
   } else if (old.delay !== media.delay) {
     s.playback.changeDelay(media.delay - old.delay, old.requestedDelay !== media.requestedDelay);
     if (old.paused && media.paused && old.visible !== media.visible) cancelStudy(s, true);
   }
+  const route = voiceRoute(s);
+  if (s.ready && !s.original && route !== s.voiceRoute && (s.voiceRoute || route !== 'audio')) {
+    discardVoice(s);
+    connect(s);
+  }
+  if (previousTranscript !== s.pageTranscript || old.pageKey !== media.pageKey) s.insights?.sourceChanged();
   if (hold) {
     if (!media.paused) cancelStudy(s, true);
     // Suspend the entire dubbing graph, including already scheduled sources.
@@ -232,16 +274,17 @@ async function applyMedia(s, media) {
     await s.clockChange;
   }
   if (!old.ended && media.ended && !reset) {
-    if (s.insights?.automatic && s.insights.available) s.insights.start(true);
+    if (s.insights?.listeningAutomatically && s.insights.available) s.insights.start(true);
     else s.suggestions?.start();
   }
-  if (changed && session === s) publish(s);
+  if ((changed || previousTranscript !== s.pageTranscript) && session === s) publish(s);
 }
 
-async function start({ id, tabId, title, streamId, settings, media }) {
+async function start({ id, tabId, title, streamId, settings, media: snapshot }) {
   if (session) throw new Error('Una sessione è già in corso.');
+  const { pageTranscript, ...media } = snapshot;
   const s = {
-    id, tabId, title, settings, media, startedAt: Date.now(), revision: 0, status: 'starting', turns: [], notice: '',
+    id, tabId, title, settings, media, pageTranscript, startedAt: Date.now(), revision: 0, status: 'starting', turns: [], notice: '',
     writes: new Set(), captions: new Map(), index: 0, lastCaption: 0, questionIndex: 0,
   };
   session = s;
@@ -267,7 +310,8 @@ async function start({ id, tabId, title, streamId, settings, media }) {
     s.mute = s.capture.createGain();
     s.mute.gain.value = 0;
     s.worklet.port.onmessage = ({ data }) => {
-      if (session === s && !s.stopping && !s.media.paused && !s.media.ended && !s.failed) {
+      if (session === s && !s.stopping && !s.media.paused && !s.media.ended && !s.failed &&
+          (s.original || !s.voiceRoute || s.voiceRoute === 'audio')) {
         s.packets.push(data, (pcm, voiced) => packet(s, pcm, voiced));
       }
     };
@@ -276,9 +320,22 @@ async function start({ id, tabId, title, streamId, settings, media }) {
       if (session === s) background(s, 'ended');
     });
     s.insights = new SessionInsights(s, () => publish(s), () => send({ target: 'panel', type: 'insights' }));
+    s.insights.sourceChanged();
     s.suggestions = new StudySuggestions(s, () => publish(s), () => background(s, 'suggestion-ready'));
+    s.ready = true;
     s.timer = setInterval(() => {
       if (!s.original) showDueCaptions(s);
+      if (!s.media.paused && s.translator instanceof TranscriptVoice) {
+        const mark = anchor(s);
+        // Captions already have timecodes: on a live switch, start from the
+        // picture the viewer sees, even if the captured player is 15 s ahead.
+        if (s.media.delay && s.media.visible != null) {
+          mark.time = s.media.visible;
+          // Only subtract the delay already buffered, including during refill.
+          mark.at -= s.media.ended ? s.media.delay : Math.min(s.media.delay, Math.max(0, (s.media.position - mark.time) / mark.rate));
+        }
+        s.translator.tick(s.pageTranscript, mark);
+      }
       s.insights.tick();
       s.suggestions.tick();
     }, 100);
@@ -297,6 +354,7 @@ async function start({ id, tabId, title, streamId, settings, media }) {
 
 async function stop(s, drain = false) {
   s.stopping = true;
+  if (s.translator instanceof TranscriptVoice) { s.translator.close(); s.translator = null; }
   clearInterval(s.timer);
   const savedInsights = s.insights?.finish();
   s.suggestions?.reset();
@@ -408,6 +466,7 @@ async function ask(s, question, spoken, suggestion) {
 
 function fallbackMedia(s, paused) {
   return { ...s.media, hasMedia: false, position: null, visible: null, ended: false,
+    pageKey: null, pageTitle: '', pageTranscript: null,
     epoch: s.media.hasMedia ? crypto.randomUUID() : s.media.epoch,
     paused, localPause: paused, delay: 0, sampledAt: nowMs() };
 }
@@ -429,7 +488,7 @@ async function configure(s, { settings, media, retime }) {
   s.settings = settings;
   if (asr || assistant || (voice && s.question)) cancelStudy(s, false);
   if (asr || changed('replaySeconds')) s.originalPassage = null;
-  if (asr || assistant) {
+  if (asr || assistant || changed('videoOverview')) {
     s.notice = '';
     s.insights.reconfigure();
   }
@@ -441,16 +500,13 @@ async function configure(s, { settings, media, retime }) {
     // A credential rotation must not wipe a reflection the viewer is typing.
     s.suggestions.reset(settings.jevEnabled && !sourcesChanged);
   }
-  if (!s.original && voice) {
-    s.translator?.close();
-    s.translator = null;
-    s.playback.discardQueued();
-    s.packets.used = 0;
-    s.notice = '';
-    connect(s);
-  }
+  if (!s.original && voice) discardVoice(s);
   if (media) await applyMedia(s, media);
   else if (retime && s.media.hasMedia) await applyMedia(s, fallbackMedia(s, s.media.paused));
+  if (!s.original && s.voiceRoute !== voiceRoute(s)) {
+    discardVoice(s);
+    connect(s);
+  }
   publish(s);
 }
 

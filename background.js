@@ -65,14 +65,18 @@ async function requestFromPage(item, message) {
   try {
     const target = { tabId: item.tabId };
     await chrome.scripting.insertCSS({ target, files: ['content.css'] });
-    await chrome.scripting.executeScript({ target, files: ['media.js', 'content.js'] });
+    await chrome.scripting.executeScript({ target, files: ['media.js', 'page-transcript.js', 'content.js'] });
     return await tabMessage(item, message);
   } catch {
     return null; // restricted document: tab audio and session-relative cues still work
   }
 }
 
-const attach = item => requestFromPage(item, { type: 'attach', mode: item.mode, delay: item.delaySeconds });
+const attach = item => requestFromPage(item, { type: 'attach', mode: item.mode, delay: item.delaySeconds,
+  transcriptLanguage: item.transcriptLanguage });
+
+const transcriptLanguage = settings => settings.videoOverview || (settings.mode === 'translation' && settings.preferPageTranscript) ?
+  settings.targetLanguageCode : '';
 
 async function markMoment(tabId) {
   const [page, item] = await Promise.all([requestFromPage({ tabId }, { type: 'note-point' }), active()]);
@@ -122,7 +126,8 @@ async function start(tab, previous, mode) {
   // Stream IDs are short-lived. Obtain one after any previous transcript drain.
   const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
   const item = { id: crypto.randomUUID(), tabId: tab.id, title: tab.title || 'Scheda', mode: settings.mode,
-    delaySeconds: presentationDelay(settings, settings.mode), replaySeconds: settings.replaySeconds };
+    delaySeconds: presentationDelay(settings, settings.mode), replaySeconds: settings.replaySeconds,
+    transcriptLanguage: transcriptLanguage(settings) };
   await chrome.storage.session.set({ active: item, lastNotice: '' });
   try {
     if (!(await hasOffscreen())) await chrome.offscreen.createDocument({
@@ -232,10 +237,11 @@ async function configureActive() {
   const settings = sessionSettings(await loadSettings(), item.mode);
   const delaySeconds = presentationDelay(settings, item.mode);
   const retime = delaySeconds !== item.delaySeconds;
-  const updated = { ...item, delaySeconds, replaySeconds: settings.replaySeconds };
-  const media = retime ? await attach(updated) : undefined;
+  const updated = { ...item, delaySeconds, replaySeconds: settings.replaySeconds, transcriptLanguage: transcriptLanguage(settings) };
+  const readChanged = updated.transcriptLanguage !== item.transcriptLanguage;
+  const media = retime || readChanged ? await attach(updated) : undefined;
   await offscreen('configure', item.id, { settings, media, retime });
-  if (retime || item.replaySeconds !== settings.replaySeconds) await chrome.storage.session.set({ active: updated });
+  if (retime || readChanged || item.replaySeconds !== settings.replaySeconds) await chrome.storage.session.set({ active: updated });
 }
 
 chrome.storage.local.onChanged.addListener(changes => {
@@ -256,7 +262,7 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
 });
 
 async function receive(message, sender) {
-  if (sender.url === OPTIONS && message.type === 'apply-settings') return serialize(configureActive);
+  if ((sender.url === OPTIONS || sender.url === PANEL) && message.type === 'apply-settings') return serialize(configureActive);
   if (sender.url === PANEL) {
     switch (message.type) {
       case 'state': return serialize(panelState);

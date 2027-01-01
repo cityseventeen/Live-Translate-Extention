@@ -23,7 +23,8 @@ textarea { width: 100%; resize: vertical; }
 #notes blockquote { border-left: 3px solid #91d3bd; padding-left: 8px; color: var(--text-dim); }
 #note-status { font-size: 13px; }
 #switch-mode, #analyze { margin: 8px 0; }
-#references { padding-left: 18px; }
+#references ul, #overview-topics { padding-left: 18px; }
+#insight-results h3 { font-size: 14px; margin: 12px 0 4px; }
 #references li { margin-bottom: 8px; overflow-wrap: anywhere; }
 #references blockquote { margin: 2px 0; color: var(--text-dim); }
 .delay-row:not([hidden]) { display: flex; align-items: center; gap: 8px; margin-top: 8px; }

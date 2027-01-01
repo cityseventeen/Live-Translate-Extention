@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.8.0] — 2027-01-01
+
+- Switch between tab audio and the active video's timed transcript while dubbing. Available subtitles or a YouTube transcript feed translation and speech synthesis without audio recognition. Missing captions fall back to the existing audio path.
+- The optional video overview prepares a synthesis, timed topics, tools and cited sources from the available page transcript, or builds the same sections while listening. The saved overview and original quotations are included in the offline archive.
+
 ## [2.7.1] — 2027-01-01
 
 - The study side panel opens per tab. It stays closed on other pages until explicitly opened there, and navigating to a different page in the same tab closes that page's panel.
