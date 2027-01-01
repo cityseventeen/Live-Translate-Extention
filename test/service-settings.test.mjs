@@ -59,7 +59,7 @@ test('the first profile edit clears legacy key copies atomically and later edits
   assert.ok(applied.length === 3 && applied.every(message => message.type === 'apply-settings'));
 });
 
-test('fal discovers inner models publicly and calls its fixed router; OpenRouter receives only its own key', async t => {
+test('legacy fal settings keep the default router and its public inner-model catalog; OpenRouter receives only its own key', async t => {
   const requests = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     requests.push({ url, ...init });
@@ -103,7 +103,7 @@ test('transcription uses its own model catalog and preserves the selected servic
   assert.equal(calls[2].url, 'https://fal.run/fal-ai/wizper');
   assert.equal(calls[2].headers.Authorization, 'Key fal-asr');
   assert.match(JSON.parse(calls[2].body).audio_url, /^data:audio\/wav;base64,UklGR/);
-  await assert.rejects(transcribe('fal', 'fal-asr', pcm, undefined, 'invalid'), /supportati/);
+  await assert.rejects(transcribe('fal', 'fal-asr', pcm, undefined, 'invalid'), /ID fal.ai/);
   assert.equal(calls.length, 3);
 });
 

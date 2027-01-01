@@ -1,5 +1,7 @@
 import { delayChoices, fillDelaySelect, loadSettings } from './settings.js';
-import { asrModels, defaultJevModel, editServices, falTranscribers, roleProviders, selectedProfile, serviceNames, voiceModels } from './service-settings.js';
+import { asrModels, assistantModelSlot, defaultJevModel, editServices, roleProviders, selectedFalEndpoint, selectedProfile, serviceNames, voiceModels } from './service-settings.js';
+import { falInnerModel } from './fal-endpoints.js';
+import { initFalField } from './fal-options.js';
 import { TEXT_MODELS } from './providers.js';
 import { initModelPicker } from './model-picker.js';
 import { initProfiles } from './profile-options.js';
@@ -76,11 +78,39 @@ const renderSources = initSourceOptions(value => draft.jevSources.includes(value
   });
 });
 
+const falFields = {};
+for (const [role, id, status] of [['assistant', 'falEndpoint', 'falEndpointStatus'], ['asr', 'asrModel', 'falAsrStatus']]) {
+  falFields[role] = initFalField(role, field(id), field(status), selection => {
+    stage(`fal:${role}`, config => { (config.falEndpoints ??= {})[role] = selection; });
+  }, () => { if (role === 'assistant') renderAssistantModel(); });
+}
+
+const defaultModelHint = field('modelHint').textContent;
+function renderAssistantModel() {
+  const provider = draft.assistantProvider;
+  const endpoint = provider === 'fal' ? selectedFalEndpoint(draft, 'assistant') : null;
+  const model = endpoint?.model;
+  const router = model?.catalog === 'openrouter';
+  const catalog = !endpoint || router || !!model?.choices?.length;
+  field('modelPicker').hidden = !!endpoint && !model;
+  field('showModels').hidden = !catalog;
+  field('falRouter').hidden = !router;
+  field('assistantModelLabel').textContent = endpoint ? 'Modello interno dell’endpoint' : 'Modello di testo (facoltativo)';
+  field('modelHint').textContent = !endpoint ? defaultModelHint : model?.required && !model.fallback ?
+    'Questo endpoint richiede un ID di modello.' : 'Lascia vuoto per usare il modello predefinito dell’endpoint.';
+  field('assistantModel').value = draft.assistantModels[assistantModelSlot(provider, endpoint?.id)] || '';
+  pickers.assistant(catalog ? provider : null, selectedProfile(draft, 'assistant', provider)?.key || '',
+    endpoint ? model?.fallback : TEXT_MODELS[provider], endpoint);
+}
+
 function renderServices() {
   for (const [role, id] of Object.entries(owners)) field(id).value = providerFor(role);
   field('jevEnabled').checked = draft.jevEnabled;
   field('asrSettings').hidden = draft.asrProvider === 'auto';
-  field('falRouter').hidden = draft.assistantProvider !== 'fal';
+  field('falEndpointSettings').hidden = draft.assistantProvider !== 'fal';
+  field('falAsrHelp').hidden = draft.asrProvider !== 'fal';
+  field('asrPicker').querySelector('button').textContent = draft.asrProvider === 'fal' ? 'Esempi' : 'Mostra tutti';
+  field('asrModelLabel').textContent = draft.asrProvider === 'fal' ? 'Endpoint fal.ai di trascrizione' : 'Modello di trascrizione';
   for (const role of Object.keys(roleProviders)) {
     const provider = providerFor(role);
     const profile = selectedProfile(draft, role, provider);
@@ -92,11 +122,14 @@ function renderServices() {
       const ids = voiceModels[provider];
       model.replaceChildren(...ids.map(id => new Option(id, id)));
       model.value = draft.voiceModels[provider] || ids[0];
+    } else if (role === 'assistant') {
+      renderAssistantModel();
     } else {
       model.value = role === 'jev' ? draft.jevModel : draft[`${role}Models`][provider] || '';
-      const fallback = role === 'jev' ? defaultJevModel : (role === 'asr' ? asrModels : TEXT_MODELS)[provider];
+      const fallback = role === 'jev' ? defaultJevModel : asrModels[provider];
       pickers[role](provider, profile?.key || '', fallback);
     }
+    falFields[role]?.show(provider === 'fal' ? selectedFalEndpoint(draft, role) : null);
   }
   renderSources();
 }
@@ -123,9 +156,11 @@ for (const role of Object.keys(roleProviders)) {
   };
   const rememberModel = event => {
     const provider = providerFor(role), model = event.target.value.trim();
-    stage(`model:${role}:${provider}`, config => {
+    if (role === 'asr' && provider === 'fal') return; // the field holds an endpoint
+    const slot = role === 'assistant' ? assistantModelSlot(provider, selectedFalEndpoint(draft, 'assistant').id) : provider;
+    stage(`model:${role}:${slot}`, config => {
       if (role === 'jev') config.jevModel = model;
-      else config[`${role}Models`][provider] = model;
+      else config[`${role}Models`][slot] = model;
     });
   };
   field(`${role}Model`).addEventListener(role === 'voice' ? 'change' : 'input', rememberModel);
@@ -141,10 +176,20 @@ field('settings').onsubmit = async event => {
   const button = field('settings').querySelector('button.btn-primary');
   button.disabled = true;
   try {
+    // Resolve the clicked snapshot before taking the shared credential lock.
+    const edits = new Map(changes);
+    await Promise.all(Object.entries(falFields).map(async ([role, widget]) => {
+      const key = `fal:${role}`;
+      if (!edits.has(key)) return;
+      const selection = selectedFalEndpoint(draft, role);
+      if (providerFor(role) !== 'fal' && !selection.input) edits.delete(key);
+      else await widget.check(selection);
+    }));
     const saved = await editServices(config => {
-      for (const edit of changes.values()) edit(config);
-      if (config.asrProvider === 'fal' && config.asrModels.fal && !falTranscribers.includes(config.asrModels.fal)) {
-        throw new Error('Scegli un modello dal catalogo di trascrizione fal.ai.');
+      for (const edit of edits.values()) edit(config);
+      if (config.assistantProvider === 'fal') {
+        const endpoint = selectedFalEndpoint(config, 'assistant');
+        falInnerModel(endpoint, config.assistantModels[assistantModelSlot('fal', endpoint.id)]);
       }
     }, preferences);
     for (const [key, change] of changes) if (pending.get(key) === change) pending.delete(key);

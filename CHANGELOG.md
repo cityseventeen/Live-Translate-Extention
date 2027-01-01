@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.6.0] — 2027-01-01
+
+- Paste a fal.ai model page, API link or endpoint ID separately for study answers and transcription. Options reads the public schema, shows any inner model choice and checks compatibility before applying the endpoint to the running session.
+- Existing router models and Whisper/Wizper assignments are preserved. Only inference at `fal.run` receives the fal key.
+
 ## [2.5.0] — 2027-01-01
 
 - Save multiple named keys per provider, select credentials and models by task, and change them while listening or paused. Existing voice and assistant assignments are preserved.

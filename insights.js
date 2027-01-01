@@ -199,7 +199,7 @@ export class SessionInsights {
     if (passages.length) {
       s.suggestions?.start(passages);
       const raw = await generateText(assistantProvider, assistantKey, assistantModel, instruction(targetLanguageCode),
-        [{ role: 'user', content: JSON.stringify(passages.map(p => p.text)) }], signal);
+        [{ role: 'user', content: JSON.stringify(passages.map(p => p.text)) }], signal, s.settings.falAssistant);
       if (signal.aborted) return;
       const findings = readFindings(raw, passages);
       const end = Math.max(...passages.map(p => p.end));

@@ -41,6 +41,7 @@ FILES=(
   insights-panel.js
   audio.js
   providers.js
+  fal-endpoints.js
   media.js
   content.js
   content.css
@@ -49,6 +50,7 @@ FILES=(
   options.html
   options.css
   options.js
+  fal-options.js
   profile-options.js
   source-options.js
   model-picker.js

@@ -67,10 +67,12 @@
         <p class="hint">In automatico usi la chiave dell’assistente in originale e quella vocale nel doppiaggio OpenAI. Gemini Live trascrive sempre nel proprio flusso.</p></section>
       <div id="asrSettings" hidden>
         <section><label for="asrKey">Chiave per trascrivere</label><select id="asrKey"></select></section>
-        <section id="asrPicker"><label for="asrModel">Modello di trascrizione</label>
+        <section id="asrPicker"><label id="asrModelLabel" for="asrModel">Modello di trascrizione</label>
           <div class="key-row"><input id="asrModel" type="text" spellcheck="false" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="asrList">
             <button type="button" class="btn-secondary" aria-controls="asrList">Mostra tutti</button></div>
           <div class="model-results" hidden><p class="hint" role="status"></p><ul id="asrList" role="listbox" aria-label="Modelli di trascrizione" hidden></ul></div>
+          <div id="falAsrHelp" hidden><p class="hint">Incolla il link fal.ai del modello di trascrizione, ad esempio <code>https://fal.ai/models/fal-ai/elevenlabs/speech-to-text/api</code>, oppure scrivi l’ID.</p>
+            <p id="falAsrStatus" class="hint" role="status"></p></div>
         </section>
       </div>
     </div>
@@ -82,7 +84,12 @@
       <section><label for="assistantKey">Chiave per le risposte e l’analisi</label>
         <select id="assistantKey"></select>
       </section>
-      <section id="modelPicker"><label for="assistantModel">Modello di testo (facoltativo)</label>
+      <section id="falEndpointSettings" hidden><label for="falEndpoint">Endpoint fal.ai per risposte e analisi</label>
+        <input id="falEndpoint" type="text" spellcheck="false" autocomplete="off" aria-describedby="falEndpointHint falEndpointStatus">
+        <p class="hint" id="falEndpointHint">Incolla il link alla pagina del modello, alla scheda API o a fal.run, oppure scrivi l’ID. Esempio: <code>https://fal.ai/models/nvidia/nemotron-3-5-super/text/api</code>.</p>
+        <p class="hint" id="falEndpointStatus" role="status"></p>
+      </section>
+      <section id="modelPicker"><label id="assistantModelLabel" for="assistantModel">Modello di testo (facoltativo)</label>
         <div class="key-row">
           <input id="assistantModel" type="text" spellcheck="false" autocomplete="off" role="combobox"
                  aria-autocomplete="list" aria-expanded="false" aria-controls="modelList" aria-describedby="modelHint">
@@ -93,7 +100,7 @@
           <ul id="modelList" role="listbox" aria-label="Modelli suggeriti" hidden></ul>
         </div>
         <p id="modelHint" class="hint">Scrivi parte del nome per filtrare. Scegli un modello di chat con un clic o con le frecce e Invio. Lascia vuoto per usare il predefinito.</p>
-        <p class="hint" id="falRouter" hidden>Endpoint fal.ai: <code>openrouter/router</code>. Qui scegli il modello interno, ad esempio <code>anthropic/claude-opus-5.5</code>. La richiesta usa la tua chiave fal.ai.</p>
+        <p class="hint" id="falRouter" hidden>Per questo router puoi scegliere un modello OpenRouter, ad esempio <code>anthropic/claude-opus-5.5</code>. La richiesta usa la tua chiave fal.ai.</p>
       </section>
     </div>
     <div class="card">

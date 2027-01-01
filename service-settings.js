@@ -1,8 +1,9 @@
+import { builtInFalEndpoint, defaultFalEndpoint, falRouter } from './fal-endpoints.js';
+
 export const serviceNames = { gemini: 'Google Gemini', openai: 'OpenAI', openrouter: 'OpenRouter', fal: 'fal.ai', jev: 'Jev · TypeSafe' };
 export const textProviders = ['openai', 'gemini', 'openrouter', 'fal'];
 export const roleProviders = { voice: ['gemini', 'openai'], assistant: textProviders, asr: textProviders, jev: ['jev'] };
-export const asrModels = { gemini: 'gemini-2.5-flash', openai: 'gpt-4o-mini-transcribe', openrouter: 'openai/whisper-large-v3', fal: 'fal-ai/whisper' };
-export const falTranscribers = ['fal-ai/whisper', 'fal-ai/wizper'];
+export const asrModels = { gemini: 'gemini-2.5-flash', openai: 'gpt-4o-mini-transcribe', openrouter: 'openai/whisper-large-v3', fal: defaultFalEndpoint.asr };
 export const voiceModels = { gemini: ['gemini-3.5-live-translate-preview'], openai: ['gpt-4o-mini-tts', 'tts-1', 'tts-1-hd'] };
 export const defaultJevModel = 'jev-latest';
 
@@ -33,6 +34,17 @@ export function selectedProfile(config, role, provider) {
   return config.keys.find(item => item.provider === provider && item.id === config.selections[role][provider]);
 }
 
+export function selectedFalEndpoint(config, role) {
+  if (config.falEndpoints?.[role]) return config.falEndpoints[role];
+  const id = (role === 'asr' && config.asrModels.fal) || defaultFalEndpoint[role];
+  return builtInFalEndpoint(role, id) || { id };
+}
+
+// Keep the old router model and remember custom overrides per endpoint.
+export function assistantModelSlot(provider, endpointId) {
+  return provider === 'fal' && endpointId !== falRouter ? `fal:${endpointId}` : provider;
+}
+
 export function sessionServices(config, mode) {
   const { voiceProvider: provider, assistantProvider, jevEnabled, jevSources } = config;
   const voiceKey = selectedProfile(config, 'voice', provider)?.key || '';
@@ -40,10 +52,12 @@ export function sessionServices(config, mode) {
   const auto = config.asrProvider === 'auto';
   const asrProvider = auto ? (mode === 'original' ? assistantProvider : provider) : config.asrProvider;
   const asrKey = auto ? (mode === 'original' ? assistantKey : voiceKey) : selectedProfile(config, 'asr', asrProvider)?.key || '';
+  const falAssistant = assistantProvider === 'fal' ? selectedFalEndpoint(config, 'assistant') : null;
+  const falAsr = asrProvider !== 'fal' ? null : auto ? builtInFalEndpoint('asr', defaultFalEndpoint.asr) : selectedFalEndpoint(config, 'asr');
   return { provider, apiKey: provider === 'gemini' ? voiceKey : '', openaiKey: provider === 'openai' ? voiceKey : '',
     voiceModel: config.voiceModels[provider] || voiceModels[provider][0],
-    assistantProvider, assistantKey, assistantModel: config.assistantModels[assistantProvider] || '',
-    asrProvider, asrKey, asrModel: (!auto && config.asrModels[asrProvider]) || asrModels[asrProvider],
+    assistantProvider, assistantKey, assistantModel: config.assistantModels[assistantModelSlot(assistantProvider, falAssistant?.id)] || '', falAssistant,
+    asrProvider, asrKey, asrModel: falAsr?.id || (!auto && config.asrModels[asrProvider]) || asrModels[asrProvider], falAsr,
     jevEnabled, jevSources, jevModel: config.jevModel || defaultJevModel,
     jevKey: (jevEnabled && selectedProfile(config, 'jev', 'jev')?.key) || '' };
 }

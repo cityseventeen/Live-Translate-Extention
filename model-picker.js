@@ -5,7 +5,7 @@ export function initModelPicker(picker, role) {
   const results = picker.querySelector('.model-results');
   const list = results.querySelector('[role=listbox]');
   const status = results.querySelector('[role=status]');
-  let provider, key, catalog, activeOption;
+  let provider, key, endpoint, catalog, activeOption;
   let showAll = false;
 
   function close() {
@@ -39,20 +39,22 @@ export function initModelPicker(picker, role) {
     list.replaceChildren(options);
     list.hidden = !matches.length;
     list.scrollTop = 0;
-    status.textContent = catalog.message || (!matches.length ? 'Nessuna corrispondenza.' : `${matches.length} di ${catalog.models.length} modelli`);
+    const unit = role === 'asr' && provider === 'fal' ? 'esempi' : 'modelli';
+    const empty = unit === 'esempi' ? 'Puoi incollare anche un endpoint che non compare tra gli esempi.' : 'Nessuna corrispondenza.';
+    status.textContent = catalog.message || (matches.length ? `${matches.length} di ${catalog.models.length} ${unit}` : empty);
   }
 
   async function load() {
     catalog?.controller.abort();
     const controller = new AbortController();
-    const next = { controller, models: [{ id: input.placeholder }], message: 'Caricamento dei modelli…' };
+    const next = { controller, models: input.placeholder ? [{ id: input.placeholder }] : [], message: 'Caricamento dei modelli…' };
     catalog = next;
     if (!key && provider !== 'openrouter' && provider !== 'fal') {
       next.message = 'Seleziona una chiave per vedere il catalogo completo.';
       return;
     }
     try {
-      next.models = await listTaskModels(role, provider, key, controller.signal);
+      next.models = await listTaskModels(role, provider, key, controller.signal, endpoint);
       next.message = next.models.length ? '' : 'Il servizio non ha restituito modelli per questa chiave.';
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -76,6 +78,7 @@ export function initModelPicker(picker, role) {
     if (!option || option.getAttribute('aria-disabled') === 'true') return;
     input.value = option.dataset.model;
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
     input.focus();
     close();
   }
@@ -115,11 +118,12 @@ export function initModelPicker(picker, role) {
     }
   });
 
-  return (nextProvider, nextKey, fallback) => {
+  return (nextProvider, nextKey, fallback, nextEndpoint) => {
     input.placeholder = fallback || '';
-    if (nextProvider === provider && nextKey === key) return;
+    if (nextProvider === provider && nextKey === key && nextEndpoint?.id === endpoint?.id) return;
     provider = nextProvider;
     key = nextKey;
+    endpoint = nextEndpoint;
     catalog?.controller.abort();
     catalog = null;
     close();

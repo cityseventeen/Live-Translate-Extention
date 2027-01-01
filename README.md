@@ -24,11 +24,23 @@ Su una diretta scegli **Studia in lingua originale** all’inizio dell’ascolto
 | Gemini Live | Flusso bidirezionale di parlato, trascrizione originale e tradotta; risposta vocale alle domande tramite Gemini TTS. | [Google AI Studio](https://aistudio.google.com/apikey) con accesso ai modelli Live/TTS. |
 | OpenAI | Trascrive brevi segmenti con il servizio scelto, traduce con `gpt-4o-mini` e legge con il modello vocale selezionato. | [OpenAI Platform](https://platform.openai.com/api-keys); la trascrizione può avere una chiave distinta. |
 
-Per **risposte e analisi** puoi usare OpenAI, Gemini, **OpenRouter** o **fal.ai**. In **Opzioni → Modello di testo**, premi **Mostra tutti** e cerca anche solo una parte dell’ID. Scegli con un clic o con ↑/↓ e Invio, oppure scrivi l’ID a mano. Con fal.ai l’endpoint è **`openrouter/router`**: nel campo del modello interno va, ad esempio, **`anthropic/claude-opus-5.5`**. La richiesta va a fal.ai con la tua chiave fal.ai; per consultare il catalogo pubblico di OpenRouter non viene inviata quella chiave.
+Per **risposte e analisi** puoi usare OpenAI, Gemini, **OpenRouter** o **fal.ai**. In **Opzioni → Modello di testo**, premi **Mostra tutti** e cerca anche solo una parte dell’ID. Scegli con un clic o con ↑/↓ e Invio, oppure scrivi l’ID a mano.
 
-Per **trascrivere**, *Automatico* conserva il comportamento precedente: segue l’assistente in originale e il servizio vocale nel doppiaggio OpenAI. Puoi invece scegliere chiave e modello di OpenAI, Gemini, OpenRouter (catalogo speech-to-text) o fal.ai (`fal-ai/whisper` e `fal-ai/wizper`). Gemini Live fornisce già la propria trascrizione durante il doppiaggio.
+Per **trascrivere**, *Automatico* segue l’assistente in originale e il servizio vocale nel doppiaggio OpenAI. Puoi invece scegliere chiave e modello di OpenAI, Gemini, OpenRouter (catalogo speech-to-text) o fal.ai. Gemini Live fornisce già la propria trascrizione durante il doppiaggio.
 
 Il catalogo OpenAI comprende anche modelli che non supportano la chat. Per Gemini, i modelli che non supportano `generateContent` sono indicati nella lista. Disponibilità, quote e costi dipendono dal tuo account.
+
+### Scegliere un endpoint fal.ai
+
+Nelle **Opzioni** scegli **fal.ai** per l’attività interessata e incolla il link nel campo **Endpoint fal.ai**. Puoi usare una pagina del modello (anche la scheda `/api`), il link `fal.run` o `queue.fal.run`, oppure l’ID. Per esempio:
+
+| Attività | Cosa incollare | Come viene usato |
+|---|---|---|
+| Risposte e analisi | `https://fal.ai/models/nvidia/nemotron-3-5-super/text/api` | L’endpoint riceve direttamente la domanda e il contesto; non serve un modello interno. |
+| Risposte tramite router | `openrouter/router` | Compare **Modello interno dell’endpoint**: puoi scegliere, ad esempio, `anthropic/claude-opus-5.5`. La configurazione della versione 2.5 resta valida. |
+| Trascrizione | `https://fal.run/fal-ai/elevenlabs/speech-to-text` | L’endpoint riceve l’audio del passaggio e restituisce la trascrizione. La scelta è indipendente dall’endpoint delle risposte. |
+
+L’estensione riconosce i campi di ingresso e di uscita dallo schema pubblico di fal.ai, senza inviare la chiave né fare un’inferenza di prova. Se l’endpoint richiede altri dati, per esempio un’immagine, o non espone uno schema compatibile, lo segnala prima del salvataggio. Con **Salva opzioni** l’endpoint riconosciuto si applica alla sessione in corso, anche in pausa.
 
 ## Collegare il passaggio a uno studio precedente
 
@@ -87,7 +99,7 @@ La prima domanda usa l’ultimo minuto **fino all’immagine in pausa**. Le doma
 
 Le chiavi e l’archivio restano nel profilo Chrome. Solo i servizi scelti ricevono i dati necessari alla traduzione, alle domande, alla sintesi o all’analisi che hai attivato. Gli spezzoni per il replay restano in memoria. Dettagli: [PRIVACY.md](PRIVACY.md).
 
-Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.5.0.zip`. Se aggiorni il codice di un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e archivio.
+Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.6.0.zip`. Se aggiorni il codice di un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e archivio.
 
 ### Origine del codice
 
