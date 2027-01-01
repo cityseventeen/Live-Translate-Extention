@@ -2,8 +2,9 @@
 // connections. The service worker can sleep without losing a paused session.
 import { INPUT_RATE, InputPackets, RecentAudio, VOICE_RATE, VoicePlayback } from './audio.js';
 import { openTranslator, generateText, synthesize, transcribe } from './providers.js';
-import { saveSession, saveCue, readContext, cueText } from './transcripts.js';
+import { saveSession, saveCue, saveQuestion, readContext, cueText } from './transcripts.js';
 import { ANALYSIS_WINDOW, SessionInsights } from './insights.js';
+import { presentationDelay } from './settings.js';
 
 let session = null;
 const send = message => chrome.runtime.sendMessage(message).catch(() => {});
@@ -16,7 +17,7 @@ function background(s, type, details = {}) {
 function state(s) {
   return {
     id: s.id, title: s.title, mode: s.settings.mode, tabId: s.tabId, paused: s.media.paused, hasMedia: s.media.hasMedia,
-    delay: s.media.delay, requestedDelay: s.settings.delaySeconds, replaySeconds: s.settings.replaySeconds,
+    delay: s.media.delay, requestedDelay: presentationDelay(s.settings, s.settings.mode), replaySeconds: s.settings.replaySeconds,
     studyDelay: s.settings.studyDelaySeconds, insights: s.insights?.state(),
     revision: s.revision, status: s.status, busy: !!s.question, turns: s.turns, notice: s.notice,
   };
@@ -121,17 +122,32 @@ function syncOriginalOutput(s, reset = false) {
   // paused placeholder or a transient 'waiting' event must not mute the tab.
   s.monitor.gain.value = delay || localPause ? 0 : 1;
   if (!reset && s.outputDelay === delay) return;
-  s.delayedSource?.disconnect();
-  s.audioDelay?.disconnect();
-  s.audioDelay = null;
+  const previous = s.outputDelay || 0;
   s.outputDelay = delay;
+  if (reset || !delay) {
+    s.delayedSource?.disconnect();
+    s.audioDelay?.disconnect();
+    s.delayGate?.disconnect();
+    s.audioDelay = null;
+  }
   if (!delay) return;
-  // This clock freezes with the picture during a pause. Replacing the delay
-  // line after a seek prevents audio from the previous position leaking out.
-  s.delayedSource ??= s.voice.createMediaStreamSource(s.stream);
-  s.audioDelay = s.voice.createDelay(31);
-  s.audioDelay.delayTime.value = delay;
-  s.delayedSource.connect(s.audioDelay).connect(s.voice.destination);
+  const now = s.voice.currentTime;
+  if (!s.audioDelay) {
+    s.delayedSource ??= s.voice.createMediaStreamSource(s.stream);
+    s.audioDelay = s.voice.createDelay(31);
+    s.delayGate = s.voice.createGain();
+    s.delayedSource.connect(s.audioDelay).connect(s.delayGate).connect(s.voice.destination);
+    s.audibleAt = now + delay;
+  } else {
+    // Keep buffered audio. Mute the interval that an increase would repeat
+    // while the picture waits, including if a previous refill is unfinished.
+    s.audibleAt = Math.max(now, Math.max(now, s.audibleAt) + delay - previous);
+  }
+  s.audioDelay.delayTime.setValueAtTime(delay, now);
+  const gain = s.delayGate.gain;
+  gain.cancelScheduledValues(now);
+  if (s.audibleAt > now) gain.setValueAtTime(0, now);
+  gain.setValueAtTime(1, s.audibleAt);
 }
 
 function cancelStudy(s, clearTurns) {
@@ -171,7 +187,8 @@ async function applyMedia(s, media) {
     s.translator = null;
     background(s, 'caption', { input: '', output: '' });
   } else if (old.delay !== media.delay) {
-    s.playback.changeDelay(media.delay - old.delay);
+    s.playback.changeDelay(media.delay - old.delay, old.requestedDelay !== media.requestedDelay);
+    if (old.paused && media.paused && old.visible !== media.visible) cancelStudy(s, true);
   }
   if (hold) {
     if (!media.paused) cancelStudy(s, true);
@@ -189,7 +206,7 @@ async function start({ id, tabId, title, streamId, settings, media }) {
   if (session) throw new Error('Una sessione è già in corso.');
   const s = {
     id, tabId, title, settings, media, startedAt: Date.now(), revision: 0, status: 'starting', turns: [], notice: '',
-    writes: new Set(), captions: new Map(), index: 0, lastCaption: 0,
+    writes: new Set(), captions: new Map(), index: 0, lastCaption: 0, questionIndex: 0,
   };
   session = s;
   try {
@@ -201,7 +218,7 @@ async function start({ id, tabId, title, streamId, settings, media }) {
     s.source = s.capture.createMediaStreamSource(s.stream);
     if (settings.mode === 'original') {
       const seconds = settings.assistantKey ? ANALYSIS_WINDOW : settings.replaySeconds;
-      s.original = new RecentAudio(seconds + settings.delaySeconds);
+      s.original = new RecentAudio(seconds + settings.studyDelaySeconds);
       s.monitor = s.capture.createGain();
       syncOriginalOutput(s);
       s.source.connect(s.monitor).connect(s.capture.destination);
@@ -254,6 +271,7 @@ async function stop(s, drain = false) {
   s.monitor?.disconnect();
   s.delayedSource?.disconnect();
   s.audioDelay?.disconnect();
+  s.delayGate?.disconnect();
   s.original?.clear();
   s.stream?.getTracks().forEach(track => track.stop());
   let warning = '';
@@ -300,6 +318,9 @@ async function ask(s, question, spoken) {
   s.notice = '';
   publish(s);
   const signal = controller.signal;
+  const time = s.media.visible ?? s.voice.currentTime;
+  const clock = s.media.visible == null ? 'session' : 'media';
+  const epoch = s.media.epoch;
   try {
     const { text: passage, seconds } = await pausedPassage(s, signal);
     if (signal.aborted) return;
@@ -311,8 +332,22 @@ async function ask(s, question, spoken) {
       [...history, { role: 'user', content: `Transcript:\n${passage}\n\nQuestion: ${question}` }], signal);
     if (signal.aborted) return;
     if (!answer) throw new Error('Il modello non ha restituito una risposta.');
-    s.turns.push({ question, answer, seconds });
-    publish(s);
+    const turn = { question, answer, seconds, time, clock, epoch, sessionId: s.id, index: ++s.questionIndex,
+      mode: s.settings.mode, title: s.title, startedAt: s.startedAt, createdAt: Date.now() };
+    const write = saveQuestion(turn);
+    s.writes.add(write);
+    try {
+      await write;
+      send({ target: 'panel', type: 'questions' });
+    } catch {
+      turn.unsaved = true;
+    } finally {
+      s.writes.delete(write);
+    }
+    if (signal.aborted) return;
+    s.turns.push(turn);
+    if (turn.unsaved) notice(s, 'Risposta ricevuta ma non salvata. Controlla lo spazio disponibile nel profilo Chrome.');
+    else publish(s);
     if (spoken) {
       // Speech APIs impose per-request text limits; read even a long answer in order.
       for (const text of answer.match(/[\s\S]{1,2400}(?:\s|$)|[\s\S]{1,2400}/g) || []) {
@@ -351,6 +386,13 @@ async function handle(message, sender) {
   switch (message.type) {
     case 'stop': return stop(s, true);
     case 'state': return state(s);
+    case 'delays':
+      Object.assign(s.settings, message.delays);
+      if (s.original) s.original.resize((s.settings.assistantKey ? ANALYSIS_WINDOW : s.settings.replaySeconds) + s.settings.studyDelaySeconds);
+      if (message.media) await applyMedia(s, message.media);
+      else if (s.media.hasMedia) await applyMedia(s, fallbackMedia(s, s.media.paused));
+      publish(s);
+      return;
     case 'analyze': case 'automatic-analysis':
       if (!s.insights || s.stopping) throw new Error('Attendi l’avvio della sessione.');
       if (message.media) await applyMedia(s, message.media);
@@ -367,9 +409,9 @@ async function handle(message, sender) {
     case 'control': {
       if (s.stopping || !s.playback) throw new Error('Attendi l’avvio o la chiusura della sessione.');
       if (message.media) await applyMedia(s, message.media);
-      else await applyMedia(s, fallbackMedia(s, message.action === 'toggle' ? !s.media.paused : true));
+      else await applyMedia(s, fallbackMedia(s, message.action === 'toggle' ? !s.media.paused : message.action !== 'resume'));
       await s.clockChange;
-      if (message.action === 'toggle') return state(s);
+      if (message.action === 'toggle' || message.action === 'resume') return state(s);
       if (!s.media.paused) throw new Error('Metti prima in pausa il video.');
       cancelStudy(s, false);
       if (message.action === 'replay') {

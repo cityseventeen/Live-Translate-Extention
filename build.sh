@@ -31,6 +31,9 @@ FILES=(
   settings.js
   transcripts.js
   study-notes.js
+  study-export.js
+  session-results.js
+  questions-panel.js
   insights.js
   insights-panel.js
   audio.js

@@ -6,7 +6,7 @@ Studia un video o un webinar **nella lingua originale o con il doppiaggio**. Puo
 
 1. In **Chrome 116 o successivo** apri `chrome://extensions`, abilita **Modalità sviluppatore** e scegli **Carica estensione non pacchettizzata**. Seleziona la cartella di questo repository, quella che contiene `manifest.json`.
 2. Fissa l’icona del taccuino alla barra. Il clic avvia **Studio in lingua originale**, salvo che tu abbia salvato **Doppiaggio** come modalità d’avvio. Avere una chiave configurata non seleziona il doppiaggio. Un altro clic termina la sessione. La modalità appare nel pannello anche in pausa; **Ascolta l’originale** permette di cambiare sulla stessa scheda.
-3. Per fare domande inserisci la **chiave dell’assistente** nelle Opzioni. Solo se vuoi il doppiaggio, configura anche il servizio vocale e la lingua di destinazione. Le opzioni si applicano dalla sessione successiva.
+3. Per fare domande inserisci la **chiave dell’assistente** nelle Opzioni. Solo se vuoi il doppiaggio, configura anche il servizio vocale e la lingua di destinazione. I ritardi si applicano subito; le altre opzioni dalla sessione successiva.
 
 ## Se il video è già in italiano
 
@@ -35,13 +35,19 @@ Il catalogo OpenAI comprende anche modelli che non supportano la chat. Per Gemin
 - **Torna al punto** usa il player originale se il tempo è ancora raggiungibile. Per un video YouTube registrato puoi riaprirlo al minuto segnato anche a scheda chiusa, mantenendo la playlist se presente. Le dirette senza riavvolgimento conservano l’appunto; non viene salvata una registrazione. Con solo audio e nessun player accessibile serve una sessione di studio attiva: il tempo è etichettato **Sessione**.
 - **Esporta appunti HTML** raccoglie gli appunti del video in ordine di tempo, con testo, estratti e link YouTube disponibili. L’archivio delle trascrizioni resta separato: eliminare una trascrizione non cancella gli appunti che hai scelto di conservare.
 
+## Ritrovare ed esportare lo studio
+
+In **Domande sul passaggio**, ogni domanda con la sua risposta viene salvata automaticamente al minuto del video (o della sessione). **Riprendi**, accanto a **Chiedi**, fa ripartire l’ascolto. Le risposte restano nel selettore della sezione anche dopo la ripresa, la chiusura della scheda o il riavvio del browser. Una nuova pausa usa il contesto del nuovo passaggio.
+
+In cima al pannello, **Esporta tutto** scarica un unico HTML leggibile offline: tutte le domande e risposte, gli argomenti, le fonti e gli strumenti con le loro citazioni, le trascrizioni salvate (originale e traduzione) e gli appunti, anche quelli presi senza avviare una sessione. L’esportazione comprende l’intero archivio, indipendentemente dai filtri e dalle sessioni selezionate. I risultati lunghi scorrono all’interno di ciascuna sezione.
+
 ## Argomento e riferimenti citati
 
 La sezione sotto **Taccuino** conserva per sessione l’argomento dell’ultimo passaggio analizzato e gli strumenti o le fonti nominate. Per ogni nome mostra la frase della trascrizione e l’intervallo del passaggio: non sono timecode parola per parola. I nomi ripetuti compaiono una sola volta nella lista. La trascrizione automatica può sbagliare un nome proprio.
 
 - **Analizza fino a qui**: un clic, anche durante la riproduzione. Analizza il parlato non ancora esaminato nella finestra degli ultimi **5 minuti**, fino all’immagine visibile. Non invia di nuovo il passaggio se premi due volte nello stesso punto. In originale usa l’audio conservato in memoria; nel doppiaggio riusa il testo originale già trascritto.
 - **Analizza automaticamente questa sessione**: spento a ogni nuova sessione. Quando lo attivi esamina il nuovo parlato a blocchi di circa **15 s**, con una sola analisi in corso. Puoi spegnerlo dal pannello. In originale un blocco parlato può comportare una chiamata per trascrivere e una per estrarre i riferimenti; nel doppiaggio serve solo la seconda.
-- **Ritardo aggiuntivo per l’analisi IA** (Opzioni): **0** per impostazione predefinita; scegli 5, 10 o 15 s se vuoi dare all’assistente tempo per preparare le indicazioni. Sui player compatibili ritarda **audio e video insieme**, in entrambe le modalità. In originale questo è l’unico ritardo; nel doppiaggio si somma al ritardo della voce. Non abilita l’analisi automatica. All’avvio il buffer deve riempirsi; se il player non consente di ritardare l’immagine, l’ascolto non viene ritardato.
+- **Ritardo aggiuntivo per l’analisi**: nel pannello o nelle Opzioni scegli **0** (predefinito), **5**, **10** o **15 s**. Sui player compatibili ritarda **audio e video insieme**. Nel doppiaggio puoi regolare anche il ritardo della voce: il pannello mostra il totale effettivo. Le modifiche valgono subito e per le prossime sessioni, senza attivare l’analisi automatica. Aumentando il ritardo l’immagine attende che il buffer si riempia; diminuendolo si passa al punto più recente. Se il player non supporta il ritardo, il pannello lo segnala.
 
 L’analisi automatica può elaborare il parlato prima che tu lo veda: se la risposta è pronta, l’argomento si vede durante il passaggio nel pannello e sul video, dove l’estensione può mostrare le indicazioni. I riferimenti appaiono e vengono salvati quando raggiungi la fine del rispettivo estratto, oppure dopo se la risposta arriva tardi. Un salto nel video scarta i risultati ancora in attesa; una nuova navigazione completa spegne l’analisi automatica. Ritrovi i risultati salvati dopo lo stop o il riavvio; **Elimina questi risultati** cancella l’archivio della sessione selezionata.
 
@@ -61,7 +67,7 @@ Il pannello indica il ritardo effettivo. Video protetti, Picture-in-Picture, ful
 | **Riascolta** | Il pulsante mette in pausa e riproduce gli ultimi **15 s di voce già ascoltata**; puoi scegliere 5 o 30 s. Non fa arretrare il video e non richiede una nuova chiamata API. |
 | **Chiedi nel pannello** | Clic destro sull’icona → **Apri taccuino e trascrizioni**. Scrivi una domanda, oppure scegli **Non ho capito** / **Approfondisci**. Leggi qui la risposta. |
 | **Chiedi senza pannello** | Dal menu dell’icona apri **Doppiaggio e domande vocali** e scegli **Non ho capito** o **Approfondisci**. La risposta viene letta dal servizio vocale configurato. |
-| **Ritrova un passaggio** | Nel pannello seleziona una sessione salvata: originale e traduzione hanno l’orario del video, o quello relativo alla sessione se il player è inaccessibile. Puoi esportare tutto in `.txt` o eliminare una sessione terminata. |
+| **Ritrova un passaggio** | Nel pannello seleziona una sessione salvata: originale e traduzione hanno l’orario del video, o quello relativo alla sessione se il player è inaccessibile. Puoi esportare quella trascrizione in `.txt` o eliminarla dopo la fine della sessione. |
 
 La prima domanda usa l’ultimo minuto **fino all’immagine in pausa**. Le domande successive nella stessa pausa ampliano la finestra a 2, 4, 8 e al massimo 15 minuti, con un limite sul testo inviato. Il contesto esclude le altre sessioni e i passaggi precedenti a un salto di posizione. I tempi sono stime dell’inizio di ogni passaggio; Gemini Live non restituisce timecode parola per parola.
 
@@ -69,7 +75,7 @@ La prima domanda usa l’ultimo minuto **fino all’immagine in pausa**. Le doma
 
 Le chiavi e l’archivio restano nel profilo Chrome. Solo i servizi scelti ricevono i dati necessari alla traduzione, alle domande, alla sintesi o all’analisi che hai attivato. Gli spezzoni per il replay restano in memoria. Dettagli: [PRIVACY.md](PRIVACY.md).
 
-Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.3.0.zip`. Se aggiorni un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni, trascrizioni e appunti.
+Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.4.0.zip`. Se aggiorni un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e archivio.
 
 ### Origine del codice
 

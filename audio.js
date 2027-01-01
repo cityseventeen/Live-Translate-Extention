@@ -16,6 +16,18 @@ export class RecentAudio {
     this.marks = [];
   }
 
+  resize(seconds) {
+    const capacity = seconds * INPUT_RATE;
+    if (capacity === this.samples.length) return;
+    const length = Math.min(this.length, capacity);
+    const retained = this.snapshot(this.total - length, this.total);
+    this.samples = new Int16Array(capacity);
+    this.samples.set(retained);
+    this.length = length;
+    this.next = length % capacity;
+    this.marks = this.marks.filter(mark => mark.to > this.total - length);
+  }
+
   push(pcm, anchor, voiced) {
     const capacity = this.samples.length;
     const tail = pcm.subarray(Math.max(0, pcm.length - capacity));
@@ -144,11 +156,11 @@ export function heardSlices(history, now, seconds) {
   const result = [];
   let remaining = seconds;
   for (let i = history.length - 1; i >= 0 && remaining > 0; i--) {
-    const { buffer, start, rate } = history[i];
-    const heard = Math.min(buffer.duration / rate, now - start);
+    const { buffer, start, rate, offset = 0, duration = buffer.duration } = history[i];
+    const heard = Math.min(duration / rate, now - start);
     if (heard <= 0) continue;
     const take = Math.min(remaining, heard);
-    result.push({ buffer, rate, offset: (heard - take) * rate, duration: take * rate });
+    result.push({ buffer, rate, offset: offset + (heard - take) * rate, duration: take * rate });
     remaining -= take;
   }
   return result.reverse();
@@ -213,13 +225,13 @@ export class VoicePlayback {
     const rate = backlog > 3 ? 1.12 : backlog > 1.5 ? 1.06 : 1;
     const node = play(this.context, this.nodes, buffer, start, rate);
     this.next = start + buffer.duration / rate;
-    this.history.push({ buffer, start, rate, node });
+    this.history.push({ buffer, start, rate, node, offset: 0, duration: buffer.duration });
 
     // Retain the last N seconds of heard *speech*, even after a long silence.
     let heard = 0;
     for (let i = this.history.length - 1; i >= 0; i--) {
       const item = this.history[i];
-      heard += Math.max(0, Math.min(item.buffer.duration / item.rate, now - item.start));
+      heard += Math.max(0, Math.min(item.duration / item.rate, now - item.start));
       if (heard >= this.seconds) {
         this.history.splice(0, i);
         break;
@@ -228,19 +240,33 @@ export class VoicePlayback {
     return start;
   }
 
-  changeDelay(delta) {
-    // Entering/leaving PiP or native fullscreen can change the effective
-    // picture delay. Move only speech that has not reached the listener yet.
+  changeDelay(delta, followPicture = false) {
     const now = this.context.currentTime;
     let next = now;
+    const history = [];
     for (const item of this.history) {
-      if (item.start > now) {
-        item.node.stop();
-        item.start = Math.max(next, item.start + delta);
-        item.node = play(this.context, this.nodes, item.buffer, item.start, item.rate);
+      const end = item.start + item.duration / item.rate;
+      if (end <= now || (!followPicture && item.start <= now)) {
+        history.push(item);
+        next = Math.max(next, end);
+        continue;
       }
-      next = Math.max(next, item.start + item.buffer.duration / item.rate);
+      item.node.stop();
+      const heard = Math.max(0, (now - item.start) * item.rate);
+      if (heard) history.push({ ...item, duration: heard });
+      // On an explicit change, hold the unheard tail or skip forward with the
+      // picture. Replay still contains the prefix that was actually heard.
+      const due = item.start + delta;
+      const skip = followPicture ? Math.max(heard, (now - due) * item.rate) : 0;
+      const duration = item.duration - skip;
+      if (duration <= 0) continue;
+      const start = Math.max(next, due + skip / item.rate);
+      const offset = item.offset + skip;
+      const node = play(this.context, this.nodes, item.buffer, start, item.rate, offset, duration);
+      history.push({ ...item, start, offset, duration, node });
+      next = start + duration / item.rate;
     }
+    this.history = history;
     this.next = next;
   }
 

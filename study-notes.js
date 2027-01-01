@@ -59,28 +59,38 @@ export function noteTime(note) {
   return `${note.clock === 'media' ? 'Video' : 'Sessione'} ${formatTime(note.time)}`;
 }
 
-function escapeHtml(text) {
+export function questionContext(turn) {
+  const length = turn.mode === 'original' ? `Audio originale: ${Math.round(turn.seconds)} s` : `Contesto richiesto: ultimi ${turn.seconds / 60} min`;
+  return `${noteTime(turn)} · ${length}`;
+}
+
+export function escapeHtml(text) {
   return (text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-export function notebookHtml(title, notes) {
-  const entries = notes.map(note => {
-    const link = youtubeTimestampUrl(note);
-    const time = noteTime(note);
-    const heading = link ? `<a href="${escapeHtml(link)}">${time}</a>` : time;
-    const lines = [`<h2>${heading}${note.tag ? ' · ' + escapeHtml(note.tag) : ''}</h2>`];
-    if (note.text) lines.push(`<p>${escapeHtml(note.text)}</p>`);
-    if (note.input) lines.push(`<blockquote>Originale: ${escapeHtml(note.input)}</blockquote>`);
-    if (note.output) lines.push(`<blockquote>Traduzione: ${escapeHtml(note.output)}</blockquote>`);
-    return `<article>${lines.join('\n')}</article>`;
-  });
+export function noteArticle(note, heading = 'h2') {
+  const link = youtubeTimestampUrl(note);
+  const time = noteTime(note);
+  const label = link ? `<a href="${escapeHtml(link)}">${time}</a>` : time;
+  const lines = [`<${heading}>${label}${note.tag ? ' · ' + escapeHtml(note.tag) : ''}</${heading}>`];
+  if (note.text) lines.push(`<p>${escapeHtml(note.text)}</p>`);
+  if (note.input) lines.push(`<blockquote>Originale: ${escapeHtml(note.input)}</blockquote>`);
+  if (note.output) lines.push(`<blockquote>Traduzione: ${escapeHtml(note.output)}</blockquote>`);
+  return `<article>${lines.join('\n')}</article>`;
+}
+
+export function exportPage(title, label, body) {
   return `<!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)} — A margine</title>
-<style>body{font:1rem/1.6 system-ui;max-width:48rem;margin:2rem auto;padding:0 1rem;color:#193b3d}
-p,blockquote{white-space:pre-wrap;overflow-wrap:anywhere}article{border-top:1px solid #aac7bf}a{color:#176455}</style>
-</head><body><header>A margine · Taccuino<h1>${escapeHtml(title)}</h1></header>
-${entries.join('\n')}</body></html>`;
+<style>body{font:1rem/1.6 system-ui;max-width:48rem;margin:2rem auto;padding:0 1rem;color:#193b3d;overflow-wrap:anywhere}
+p,blockquote{white-space:pre-wrap}article{border-top:1px solid #aac7bf}a{color:#176455}</style>
+</head><body><header>A margine · ${escapeHtml(label)}<h1>${escapeHtml(title)}</h1></header>
+${body}</body></html>`;
+}
+
+export function notebookHtml(title, notes) {
+  return exportPage(title, 'Taccuino', notes.map(note => noteArticle(note)).join('\n'));
 }
 
 export function downloadFile(content, type, filename) {

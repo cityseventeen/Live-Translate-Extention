@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="panel.css">
 </head>
 <body><main>
-  <header><img class="logo" src="icons/icon48.png" alt="" width="32" height="32"><h1>A margine</h1><button id="options">Opzioni</button></header>
+  <header><img class="logo" src="icons/icon48.png" alt="" width="32" height="32"><h1>A margine</h1><button id="export-all" title="Scarica domande, risposte, fonti, appunti e trascrizioni di tutte le sessioni">Esporta tutto</button><button id="options">Opzioni</button></header>
+  <p class="hint" id="export-status" role="status"></p>
   <section class="card" aria-labelledby="player">
     <h2 id="player">Sessione attiva</h2>
     <p id="status">Caricamento…</p><p id="sync" class="hint"></p>
@@ -24,7 +25,7 @@
     <label for="note-source">Appunti per video o diretta</label>
     <select id="note-source"></select>
     <button id="export-notes" type="button" disabled>Esporta appunti HTML</button>
-    <ol id="notes"></ol>
+    <ol id="notes" class="scroll-output" tabindex="0" aria-label="Appunti del video o della diretta"></ol>
     <form id="note-editor" hidden>
       <label for="note-body" id="note-label">Modifica appunto</label>
       <textarea id="note-body" rows="3" maxlength="4000"></textarea>
@@ -37,11 +38,16 @@
     <button id="analyze" disabled>Analizza fino a qui</button>
     <label class="checkbox"><input id="auto-analysis" type="checkbox" disabled>Analizza automaticamente questa sessione</label>
     <p class="hint">Il pulsante invia solo il nuovo passaggio disponibile (fino a 5 minuti). L’automatico esamina il parlato successivo in blocchi di circa 15 s. In originale viene inviato l’audio; nel doppiaggio il testo già trascritto.</p>
+    <div class="delay-row"><label for="studyDelaySeconds">Ritardo aggiuntivo per l’analisi</label><select id="studyDelaySeconds" disabled></select></div>
+    <div class="delay-row" id="dubbing-delay" hidden><label for="delaySeconds">Ritardo per il doppiaggio</label><select id="delaySeconds" disabled></select></div>
+    <p class="hint" id="delay-status" role="status"></p>
     <p id="analysis-status" role="status"></p>
-    <p id="live-topic" role="status" hidden></p>
+    <p id="live-topic" class="scroll-output" tabindex="0" role="status" hidden></p>
     <label for="insight-source">Risultati per sessione</label><select id="insight-source"></select>
-    <p id="insight-topic"></p>
-    <ul id="references"></ul>
+    <div class="scroll-output" id="insight-results" tabindex="0" role="region" aria-label="Argomento, strumenti e fonti citate">
+      <p id="insight-topic"></p>
+      <ul id="references"></ul>
+    </div>
     <button id="delete-insights" disabled>Elimina questi risultati</button>
   </section>
   <section class="card" aria-labelledby="study">
@@ -50,9 +56,12 @@
     <form id="ask"><label for="question">La tua domanda</label>
       <textarea id="question" rows="2" maxlength="4000" placeholder="Cosa intendeva dire?" required></textarea>
       <div class="buttons"><button id="submit" disabled>Chiedi</button>
-        <button class="quick" type="button" disabled>Non ho capito</button><button class="quick" type="button" disabled>Approfondisci</button></div>
+        <button class="quick" type="button" disabled>Non ho capito</button><button class="quick" type="button" disabled>Approfondisci</button>
+        <button id="resume-study" type="button" disabled>Riprendi</button></div>
     </form>
-    <div id="conversation" aria-live="polite"></div>
+    <label for="question-source">Domande e risposte salvate per sessione</label><select id="question-source"></select>
+    <div id="conversation" class="scroll-output" tabindex="0" role="region" aria-label="Domande e risposte" aria-live="polite"></div>
+    <button id="delete-questions" disabled>Elimina queste domande</button>
   </section>
   <p id="notice" role="status"></p>
   <section class="card" aria-labelledby="archive">
@@ -60,7 +69,7 @@
     <label for="sessions">Sessione da leggere</label><select id="sessions"></select>
     <div class="buttons"><button id="export" disabled>Esporta .txt</button><button id="delete" disabled>Elimina</button></div>
     <p class="hint" id="count"></p><button id="more" hidden>Mostra passaggi precedenti</button>
-    <ol id="cues"></ol>
+    <ol id="cues" class="scroll-output" tabindex="0" aria-label="Passaggi della trascrizione"></ol>
   </section>
 </main><script type="module" src="panel.js"></script></body>
 </html>

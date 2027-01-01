@@ -15,6 +15,21 @@ export const defaults = {
   assistantModels: {},
 };
 
+export const delayChoices = { delaySeconds: [0, 2, 5, 8, 12, 15], studyDelaySeconds: [0, 5, 10, 15] };
+
+export function delayValue(key, value) {
+  return delayChoices[key].includes(value) ? value : defaults[key];
+}
+
+export async function loadDelays() {
+  const saved = await chrome.storage.local.get(Object.keys(delayChoices));
+  return Object.fromEntries(Object.keys(delayChoices).map(key => [key, delayValue(key, saved[key])]));
+}
+
+export function fillDelaySelect(select) {
+  select.replaceChildren(...delayChoices[select.id].map(seconds => new Option(seconds ? `${seconds} s` : 'Disattivato', seconds)));
+}
+
 export async function loadSettings() {
   const settings = await chrome.storage.local.get({ ...defaults, startMode: '', targetLanguageCode: '' });
   if (!['original', 'translation'].includes(settings.startMode)) {
@@ -24,8 +39,7 @@ export async function loadSettings() {
     // An old Google-only configuration without a saved language used Vietnamese.
     settings.targetLanguageCode = settings.apiKey ? 'vi' : defaults.targetLanguageCode;
   }
-  if (![0, 2, 5, 8, 12, 15].includes(settings.delaySeconds)) settings.delaySeconds = defaults.delaySeconds;
-  if (![0, 5, 10, 15].includes(settings.studyDelaySeconds)) settings.studyDelaySeconds = 0;
+  for (const key of Object.keys(delayChoices)) settings[key] = delayValue(key, settings[key]);
   if (![5, 15, 30].includes(settings.replaySeconds)) settings.replaySeconds = defaults.replaySeconds;
   return settings;
 }
@@ -43,4 +57,8 @@ export function formatTime(seconds) {
   const minutes = Math.floor(whole / 60);
   const tail = `${String(minutes % 60).padStart(2, '0')}:${String(whole % 60).padStart(2, '0')}`;
   return minutes >= 60 ? `${Math.floor(minutes / 60)}:${tail}` : tail;
+}
+
+export function passageInterval(clock, start, end) {
+  return `${clock === 'media' ? 'Video' : 'Sessione'} ${formatTime(start)}–${formatTime(end)}`;
 }

@@ -236,6 +236,8 @@
         });
         paused = media.held;
         setStatus('connecting', original ? 'Avvio dello studio…' : 'Connessione…');
+      } else {
+        media.setDelay(message.delay);
       }
       respond(media.snapshot());
       return;

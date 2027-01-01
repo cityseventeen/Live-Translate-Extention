@@ -46,7 +46,7 @@
       this.visible = frame.position;
     }
 
-    tick(held) {
+    tick(held, retime) {
       const video = this.video;
       const now = performance.now();
       if (!held && !this.wasHeld) this.elapsed += (now - this.lastTick) / 1000;
@@ -73,11 +73,15 @@
         }
         this.frames.push(frame);
       }
-      while (!held && this.frames.length && this.frames[0].at <= this.elapsed - this.delay) {
-        const frame = this.frames.shift();
-        this.show(frame);
-        this.pool.push(frame.image);
+      if (held && !retime) return;
+      let latest;
+      while (this.frames.length && this.frames[0].at <= this.elapsed - this.delay) {
+        latest = this.frames.shift();
+        this.pool.push(latest.image);
       }
+      // A shorter delay can release several seconds at once. Paint only the
+      // frame the viewer will see, even when retiming a paused player.
+      if (latest) this.show(latest);
     }
 
     close() {
@@ -189,9 +193,18 @@
       }
     }
 
-    tickPicture() {
+    setDelay(delay) {
+      if (delay === this.delay) return;
+      this.delay = delay;
+      if (this.picture) this.picture.delay = delay;
+      this.updatePicture();
+      this.tickPicture(true);
+      if (this.picture) this.picture.pool.length = 0;
+    }
+
+    tickPicture(retime = false) {
       try {
-        this.picture?.tick(this.held);
+        this.picture?.tick(this.held, retime);
       } catch {
         this.failed = true;
         this.picture?.close();
@@ -213,16 +226,16 @@
         position: Number.isFinite(p?.currentTime) ? p.currentTime : null,
         visible: this.picture?.visible ?? (Number.isFinite(p?.currentTime) ? p.currentTime : null),
         rate: p?.playbackRate || 1, paused: this.held, localPause: !!this.manual, ended: !!p?.ended,
-        delay: this.picture ? this.delay : 0,
+        delay: this.picture ? this.delay : 0, requestedDelay: this.delay,
       };
     }
 
     publish() { this.report(this.snapshot()); }
 
     async control(action) {
-      if (action === 'toggle' && this.held) {
+      if (action === 'resume' || (action === 'toggle' && this.held)) {
         this.manual = false;
-        if (this.player?.paused) await this.player.play();
+        if (this.player?.paused && !(action === 'resume' && this.player.ended)) await this.player.play();
       } else {
         this.manual = true;
         if (this.player && !this.player.ended) this.player.pause();

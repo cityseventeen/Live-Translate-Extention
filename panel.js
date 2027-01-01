@@ -1,7 +1,10 @@
-import { listSessions, readCues, deleteSession, cueText } from './transcripts.js';
+import { listSessions, readCues, deleteSession, cueText, readStudyArchive } from './transcripts.js';
 import { initNotebook } from './notebook-panel.js';
 import { downloadFile } from './study-notes.js';
 import { refreshInsights, renderInsights } from './insights-panel.js';
+import { refreshQuestions, renderQuestions } from './questions-panel.js';
+import { studyArchiveHtml } from './study-export.js';
+import { delayChoices, delayValue, fillDelaySelect, loadDelays } from './settings.js';
 
 const field = id => document.getElementById(id);
 let active = {};
@@ -9,7 +12,6 @@ let selected = '';
 let cues = new Map();
 const rows = new Map();
 let visibleCount = 80;
-let conversationKey = '';
 let selectionVersion = 0;
 const errorMessage = error => { field('notice').textContent = error.message; };
 
@@ -21,6 +23,30 @@ async function background(message) {
 
 initNotebook(background);
 
+async function initDelays() {
+  const delays = await loadDelays();
+  for (const key of Object.keys(delayChoices)) {
+    const select = field(key);
+    fillDelaySelect(select);
+    select.value = delays[key];
+    select.disabled = false;
+    select.onchange = async () => {
+      try { await chrome.storage.local.set({ [key]: Number(select.value) }); }
+      catch (error) {
+        select.value = delays[key];
+        errorMessage(error);
+      }
+    };
+  }
+  chrome.storage.local.onChanged.addListener(changes => {
+    for (const key of Object.keys(delayChoices)) {
+      if (!changes[key]) continue;
+      delays[key] = delayValue(key, changes[key].newValue);
+      field(key).value = delays[key];
+    }
+  });
+}
+
 function renderState(state = {}) {
   // An answer can reach the panel before the worker relays the command's reply.
   if (state.id && active.id === state.id && state.revision < active.revision) return;
@@ -31,7 +57,7 @@ function renderState(state = {}) {
   field('status').textContent = state.id ? `${status} · ${state.title}` : 'Per le domande e il riascolto di una diretta: clic destro sull’icona → Studia in lingua originale.';
   let sync = 'Pausa e riascolto dal player sono disponibili se la scheda consente il controllo.';
   if (state.id && original) {
-    sync = state.delay ? `Audio e video ritardati di ${state.delay} s per l’analisi. All’avvio il suono arriva dopo ${state.delay} s.` :
+    sync = state.delay ? `Audio e video ritardati di ${state.delay} s per l’analisi. Aumentando il ritardo, l’immagine attende insieme all’audio.` :
       'Audio originale senza ritardo.';
     if (state.requestedDelay && !state.delay) sync += ' Il ritardo IA non è disponibile per questo player.';
     if (!state.hasMedia) sync += ' Pausa ferma solo l’ascolto; la diretta può proseguire.';
@@ -41,33 +67,24 @@ function renderState(state = {}) {
       state.requestedDelay ? 'Ritardo immagine non disponibile per questo player. Doppiaggio in diretta.' : 'Video originale, senza ritardo.';
   }
   field('sync').textContent = sync;
+  field('dubbing-delay').hidden = state.mode !== 'translation';
+  const total = state.id ? `Ritardo effettivo: ${state.delay} s. ` : '';
+  field('delay-status').textContent = total + (state.requestedDelay && !state.delay ? 'Il player non supporta il ritardo. ' : '') +
+    'La scelta vale anche per le prossime sessioni. Il ritardo non attiva l’analisi.';
   field('toggle').textContent = !state.id ? 'Pausa / Riprendi' : state.paused ? 'Riprendi' : 'Pausa';
   field('replay').textContent = state.id ? `Riascolta ${state.replaySeconds} s` : 'Riascolta';
   field('toggle').disabled = field('replay').disabled = false;
   field('switch-mode').hidden = !state.id;
   field('switch-mode').textContent = original ? 'Passa al doppiaggio' : 'Ascolta l’originale';
   renderInsights(state);
+  renderQuestions(state);
   field('ask-hint').textContent = original ? `La domanda mette in pausa l’ascolto. L’assistente trascrive su richiesta gli ultimi ${state.replaySeconds} s di audio originale disponibili.` :
     state.id ? 'La domanda mette in pausa il player. La prima usa l’ultimo minuto visibile; le successive ampliano il contesto.' : 'Puoi chiedere spiegazioni anche nella lingua del video: serve soltanto la chiave dell’assistente.';
   field('submit').disabled = !state.id || state.busy;
+  field('resume-study').disabled = !state.id || !state.paused;
   for (const btn of document.querySelectorAll('.quick')) btn.disabled = field('submit').disabled;
   field('notice').textContent = state.notice || (state.busy ? 'L’assistente sta rispondendo…' : '');
   field('delete').disabled = !selected || selected === active.id;
-  const key = JSON.stringify(state.turns || []);
-  if (key !== conversationKey) {
-    conversationKey = key;
-    field('conversation').replaceChildren(...(state.turns || []).map(turn => {
-      const article = document.createElement('article');
-      const question = document.createElement('strong');
-      question.textContent = turn.question;
-      const answer = document.createElement('p');
-      answer.textContent = turn.answer;
-      const context = document.createElement('small');
-      context.textContent = original ? `Audio originale: ${Math.round(turn.seconds)} s` : `Contesto richiesto: ultimi ${turn.seconds / 60} min`;
-      article.append(question, answer, context);
-      return article;
-    }));
-  }
 }
 
 function renderCues() {
@@ -111,8 +128,14 @@ async function refreshSessions(preferActive = false) {
 async function control(action, question) {
   field('notice').textContent = '';
   try {
+    const id = active.id;
+    if (action === 'ask' && id) {
+      if (field('question-source').value !== id) refreshQuestions(id).catch(errorMessage);
+      field('conversation').scrollTop = 0;
+    }
     const tabId = active.tabId ?? (await chrome.tabs.query({ currentWindow: true, active: true }))[0]?.id;
-    const state = await background({ type: 'control', id: active.id, tabId, action, question });
+    const state = await background({ type: 'control', id, tabId, action, question });
+    if (id !== active.id) return;
     renderState(state);
     if (action === 'ask') field('question').value = '';
   } catch (error) { errorMessage(error); }
@@ -132,10 +155,26 @@ field('analyze').onclick = () => sessionCommand('analyze');
 field('auto-analysis').onchange = event => sessionCommand('automatic-analysis', { enabled: event.target.checked });
 field('sessions').onchange = event => select(event.target.value).catch(errorMessage);
 field('toggle').onclick = () => control('toggle');
+field('resume-study').onclick = () => control('resume');
 field('replay').onclick = () => control('replay');
 field('ask').onsubmit = event => { event.preventDefault(); control('ask', field('question').value.trim()); };
 for (const button of document.querySelectorAll('.quick')) button.onclick = () => control('ask', button.textContent);
 field('more').onclick = () => { visibleCount += 80; renderCues(); };
+field('export-all').onclick = async event => {
+  const button = event.currentTarget;
+  const status = field('export-status');
+  button.disabled = true;
+  try {
+    const archive = await readStudyArchive();
+    if (Object.values(archive).some(items => items.length)) {
+      downloadFile(studyArchiveHtml(archive), 'text/html;charset=utf-8', `A margine - Archivio ${new Date().toISOString().slice(0, 10)}.html`);
+      status.textContent = 'Download dell’archivio HTML avviato.';
+    } else {
+      status.textContent = 'Nessun materiale salvato da esportare.';
+    }
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+};
 field('export').onclick = async () => {
   try {
     const id = selected;
@@ -158,6 +197,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     case 'state': renderState(message.state); break;
     case 'sessions': refreshSessions(true).catch(errorMessage); break;
     case 'insights': refreshInsights().catch(errorMessage); break;
+    case 'questions': refreshQuestions().catch(errorMessage); break;
     case 'ended':
       renderState({ notice: message.text });
       refreshSessions().catch(errorMessage);
@@ -174,8 +214,9 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   }
 });
 
+initDelays().catch(errorMessage);
+Promise.all([refreshInsights(), refreshQuestions()]).catch(errorMessage);
 try {
-  await refreshInsights();
   renderState(await background({ type: 'state' }));
   await refreshSessions();
 } catch (error) {

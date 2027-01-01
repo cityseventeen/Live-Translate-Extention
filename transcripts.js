@@ -6,7 +6,7 @@ function openDatabase() {
   if (!database) {
     database = new Promise((resolve, reject) => {
       // The database name is also the upgrade path for Live Translate 2.0.
-      const request = indexedDB.open('live-translate-history', 3);
+      const request = indexedDB.open('live-translate-history', 4);
       request.onupgradeneeded = ({ oldVersion }) => {
         const db = request.result;
         if (oldVersion < 1) {
@@ -15,8 +15,11 @@ function openDatabase() {
           cues.createIndex('position', ['sessionId', 'epoch', 'time']);
         }
         if (oldVersion < 2) db.createObjectStore('notes', { keyPath: 'id' });
-        const insights = db.createObjectStore('insights', { keyPath: ['sessionId', 'epoch', 'batch'] });
-        insights.createIndex('session', 'sessionId');
+        if (oldVersion < 3) {
+          const insights = db.createObjectStore('insights', { keyPath: ['sessionId', 'epoch', 'batch'] });
+          insights.createIndex('session', 'sessionId');
+        }
+        if (oldVersion < 4) db.createObjectStore('questions', { keyPath: ['sessionId', 'index'] });
       };
       request.onsuccess = () => {
         const db = request.result;
@@ -123,6 +126,31 @@ export function deleteInsights(sessionId) {
       cursor.result.continue();
     };
   });
+}
+
+export function saveQuestion(turn) {
+  return run('questions', 'readwrite', tx => tx.objectStore('questions').put(turn));
+}
+
+export function listQuestions() {
+  return run('questions', 'readonly', tx => tx.objectStore('questions').getAll());
+}
+
+export function deleteQuestions(sessionId) {
+  return run('questions', 'readwrite', tx => tx.objectStore('questions').delete(sessionRange(sessionId)));
+}
+
+export async function readStudyArchive() {
+  // One snapshot, even when another answer or transcript is being committed.
+  const stores = ['sessions', 'notes', 'questions', 'insights', 'cues'];
+  const archive = {};
+  await run(stores, 'readonly', tx => {
+    for (const name of stores) {
+      const read = tx.objectStore(name).getAll();
+      read.onsuccess = () => { archive[name] = read.result; };
+    }
+  });
+  return archive;
 }
 
 export function cueText(cue) {

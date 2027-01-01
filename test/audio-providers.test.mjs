@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { InputPackets, heardSlices, wavFile } from '../audio.js';
+import { InputPackets, VoicePlayback, heardSlices, wavFile } from '../audio.js';
 import { openTranslator, generateText, synthesize } from '../providers.js';
 import { defaults, loadSettings } from '../settings.js';
 
@@ -14,6 +14,24 @@ test('replay clips the two boundaries at playback speed and excludes queued spee
     { buffer, rate: 1.25, offset: 0, duration: 5 },
   ]);
   assert.deepEqual(heardSlices(history, 0, 15), []);
+});
+
+test('retiming an active dubbed phrase holds or skips only the unheard tail and keeps an accurate replay', () => {
+  const node = () => ({ playbackRate: {}, connect() {}, start() {}, stop() {}, disconnect() {} });
+  const clock = { currentTime: 4, createBufferSource: node };
+  const playback = new VoicePlayback(clock, {}, defaults);
+  const first = { duration: 10 }, second = { duration: 4 };
+  playback.history = [first, second].map((buffer, i) => ({
+    buffer, start: i * 10, rate: 1, duration: buffer.duration, offset: 0, node: node(),
+  }));
+  const schedule = () => playback.history.map(({ start, offset, duration }) => [start, offset, duration]);
+  playback.changeDelay(5, true);
+  assert.deepEqual(schedule(), [[0, 0, 4], [9, 4, 6], [15, 0, 4]]);
+  clock.currentTime = 10;
+  playback.changeDelay(-3, true);
+  assert.deepEqual(schedule(), [[0, 0, 4], [9, 4, 1], [10, 8, 2], [12, 0, 4]]);
+  assert.equal(playback.next, 16);
+  assert.deepEqual(heardSlices(playback.history, 12, 15).map(({ offset, duration }) => [offset, duration]), [[0, 4], [4, 1], [8, 2]]);
 });
 
 test('native worklet blocks produce mono 16 kHz WAV, including a short tail on pause', async () => {

@@ -20,6 +20,24 @@ test('the rolling original audio keeps exactly the last 15 seconds, including si
   assert.equal(audio[0], 4);
 });
 
+test('changing the study delay preserves the retained original samples and their absolute analysis cursors', () => {
+  const audio = new RecentAudio(2);
+  const record = i => audio.push(new Int16Array(INPUT_RATE).fill(i), { time: i, clock: 'media', rate: 1 }, true);
+  for (let i = 1; i <= 3; i++) record(i);
+  audio.resize(5);
+  assert.equal(audio.total, 3 * INPUT_RATE);
+  assert.deepEqual([...new Set(audio.snapshot())], [2, 3]);
+  record(4);
+  const next = audio.passage(4.5, 5, 3 * INPUT_RATE);
+  assert.equal(next.start, 4);
+  assert.equal(next.end, 4.5);
+  assert.deepEqual([...new Set(next.pcm)], [4]);
+  audio.resize(1);
+  record(5);
+  assert.equal(audio.passage(4.5, 5), null);
+  assert.deepEqual([...new Set(audio.passage(6, 5).pcm)], [5]);
+});
+
 test('storing a provider key never opts into dubbing; an explicitly chosen mode is kept', async t => {
   let saved = {};
   t.after(() => { delete globalThis.chrome; });

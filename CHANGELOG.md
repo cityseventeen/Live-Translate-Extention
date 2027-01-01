@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.4.0] — 2027-01-01
+
+- Save answered questions locally with their session and paused timestamp. Resume playback directly from the question form and revisit answers after playback or a restart.
+- Export all saved questions, answers, topics, cited resources and quotes, notebooks and transcripts together as a standalone HTML file.
+- Adjust the study and dubbing delays during playback or pause from the sidebar. Options and sidebar share the same preferences. Long results now scroll inside each section.
+
 ## [2.3.0] — 2027-01-01
 
 - Browse the assistant provider’s full model catalog in Options, including all Gemini pages. Filter IDs as you type and select with the mouse or keyboard; custom IDs and provider defaults remain available.

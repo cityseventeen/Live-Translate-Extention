@@ -1,4 +1,4 @@
-import { loadSettings, presentationDelay, translationKey } from './settings.js';
+import { delayChoices, loadDelays, loadSettings, presentationDelay, translationKey } from './settings.js';
 import { addNote, deleteNote, editNote, getNote, readContext } from './transcripts.js';
 import { makeStudyNote, noteTags, noteTime, youtubeTimestampUrl } from './study-notes.js';
 
@@ -126,9 +126,8 @@ async function start(tab, previous, mode) {
   if (previous) await stop(previous);
   // Stream IDs are short-lived. Obtain one after any previous transcript drain.
   const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
-  settings.delaySeconds = presentationDelay(settings, settings.mode);
   const item = { id: crypto.randomUUID(), tabId: tab.id, title: tab.title || 'Scheda', mode: settings.mode,
-    delaySeconds: settings.delaySeconds, replaySeconds: settings.replaySeconds };
+    delaySeconds: presentationDelay(settings, settings.mode), replaySeconds: settings.replaySeconds };
   await chrome.storage.session.set({ active: item, lastNotice: '' });
   try {
     if (!(await hasOffscreen())) await chrome.offscreen.createDocument({
@@ -174,13 +173,13 @@ chrome.action.onClicked.addListener(tab => {
 });
 
 async function control(item, action, question, spoken) {
-  if (!['toggle', 'replay', 'ask'].includes(action)) throw new Error('Comando sconosciuto.');
+  if (!['toggle', 'resume', 'replay', 'ask'].includes(action)) throw new Error('Comando sconosciuto.');
   if (action === 'ask' && (!question?.trim() || question.length > 4000)) throw new Error('Scrivi una domanda (massimo 4000 caratteri).');
   if (item.mode === 'original' && action === 'replay') {
     const native = await tabMessage(item, { type: 'native-control', action, seconds: item.replaySeconds });
     if (native?.done) return offscreen('state', item.id);
   }
-  const reply = await tabMessage(item, { type: 'control', action: action === 'toggle' ? 'toggle' : 'pause' });
+  const reply = await tabMessage(item, { type: 'control', action: ['replay', 'ask'].includes(action) ? 'pause' : action });
   if (reply?.error) throw new Error(reply.error);
   return offscreen('control', item.id, { action, media: reply?.media, question, spoken: !!spoken });
 }
@@ -230,6 +229,19 @@ chrome.tabs.onRemoved.addListener(tabId => {
     const item = await active();
     if (item?.tabId === tabId) await stop(item);
   });
+});
+
+chrome.storage.local.onChanged.addListener(changes => {
+  if (!Object.keys(delayChoices).some(key => key in changes)) return;
+  serialize(async () => {
+    const item = await active();
+    if (!item) return;
+    const delays = await loadDelays();
+    item.delaySeconds = presentationDelay(delays, item.mode);
+    await chrome.storage.session.set({ active: item });
+    const media = await attach(item);
+    await offscreen('delays', item.id, { delays, media });
+  }).catch(error => panelEvent({ type: 'notice', text: `Impossibile aggiornare il ritardo in corso: ${error.message}` }));
 });
 
 chrome.tabs.onUpdated.addListener((tabId, change) => {

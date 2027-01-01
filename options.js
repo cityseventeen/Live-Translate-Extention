@@ -1,4 +1,4 @@
-import { loadSettings } from './settings.js';
+import { delayChoices, delayValue, fillDelaySelect, loadSettings } from './settings.js';
 import { resetModelPicker } from './model-picker.js';
 
 // BCP-47 codes supported by the Live Translate model.
@@ -107,21 +107,35 @@ field('settings').addEventListener('submit', async event => {
   event.preventDefault();
   saveAssistantFields();
   try {
+    const editedDelays = {};
+    for (const key of Object.keys(delayChoices)) {
+      const seconds = Number(field(key).value);
+      if (seconds !== settings[key]) editedDelays[key] = seconds;
+    }
     await chrome.storage.local.set({
       startMode: field('startMode').value,
       provider: field('provider').value, apiKey: apiKeyInput.value.trim(), openaiKey: field('openaiKey').value.trim(),
       targetLanguageCode: targetLanguageSelect.value, echoTargetLanguage: echoCheckbox.checked, bufferMode: bufferModeSelect.value,
-      delaySeconds: Number(field('delaySeconds').value), replaySeconds: Number(field('replaySeconds').value),
-      studyDelaySeconds: Number(field('studyDelaySeconds').value),
+      ...editedDelays, replaySeconds: Number(field('replaySeconds').value),
       assistantProvider, assistantKeys: settings.assistantKeys, assistantModels: settings.assistantModels,
     });
-    savedNote.textContent = 'Salvato. Le opzioni si applicano dalla prossima sessione.';
+    savedNote.textContent = 'Salvato. I ritardi si applicano subito; le altre opzioni dalla prossima sessione.';
   } catch (error) {
     savedNote.textContent = error.message;
   }
 });
 
 settings = await loadSettings();
+for (const key of Object.keys(delayChoices)) fillDelaySelect(field(key));
+chrome.storage.local.onChanged.addListener(changes => {
+  for (const key of Object.keys(delayChoices)) {
+    if (!changes[key]) continue;
+    const next = delayValue(key, changes[key].newValue);
+    // Keep an unsaved choice if the sidebar updates a delay while this form is open.
+    if (Number(field(key).value) === settings[key]) field(key).value = next;
+    settings[key] = next;
+  }
+});
 for (const id of ['startMode', 'provider', 'apiKey', 'openaiKey', 'bufferMode', 'delaySeconds', 'studyDelaySeconds', 'replaySeconds', 'assistantProvider']) {
   field(id).value = settings[id];
 }
