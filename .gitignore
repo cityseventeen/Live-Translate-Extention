@@ -10,3 +10,4 @@ dist/
 # Gói đã build để lẫn ở gốc repo
 *.zip
 *.crx
+.handoff_ia/

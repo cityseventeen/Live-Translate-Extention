@@ -1,87 +1,66 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="it">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Settings — Live Translate</title>
-<link rel="stylesheet" href="options.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Opzioni — Live Translate</title>
+  <link rel="stylesheet" href="options.css">
 </head>
-<body>
-  <main>
-    <header>
-      <div class="logo" aria-hidden="true">🎧</div>
-      <div>
-        <h1>Live Translate</h1>
-        <p class="subtitle">Real-time translation of the audio playing in your browser tab</p>
-      </div>
-    </header>
-
+<body><main>
+  <header><div class="logo" aria-hidden="true">🎧</div><div>
+    <h1>Live Translate</h1><p class="subtitle">Doppiaggio e studio di un video o di una diretta</p>
+  </div></header>
+  <form id="settings">
     <div class="card">
-      <div class="steps">
-        <div class="step"><span class="step-num">1</span> Enter your API key and target language below, then click <strong>Save</strong></div>
-        <div class="step"><span class="step-num">2</span> Open the tab you want translated (YouTube, a webinar, Zoom Web…)</div>
-        <div class="step"><span class="step-num">3</span> <strong>Click the extension icon</strong> — hear the translation and read the subtitles. Click again to stop</div>
-      </div>
-    </div>
-
-    <div class="card">
+      <h2>Traduzione vocale</h2>
       <section>
-        <label for="apiKey">Google AI Studio API key</label>
-        <div class="key-row">
-          <input id="apiKey" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false">
-          <button id="toggleKey" type="button" class="btn-icon" title="Show / hide key">👁</button>
-          <button id="testKey" type="button" class="btn-secondary">Test</button>
-        </div>
+        <label for="provider">Servizio</label>
+        <select id="provider"><option value="gemini">Google Gemini Live</option><option value="openai">OpenAI — trascrizione, traduzione e voce</option></select>
+      </section>
+      <section id="geminiSettings">
+        <label for="apiKey">Chiave Google AI Studio</label>
+        <div class="key-row"><input id="apiKey" type="password" autocomplete="off" spellcheck="false">
+          <button id="toggleKey" type="button" class="btn-icon" aria-label="Mostra o nascondi la chiave Google">👁</button>
+          <button id="testKey" type="button" class="btn-secondary">Verifica</button></div>
         <p id="testResult" class="test-result" role="status"></p>
-        <p class="hint">
-          Get a free key at
-          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>
-          (no payment method required). The Live Translate model is included in the free tier, so it costs
-          nothing — exactly as when you use aistudio.google.com/live directly — as long as you stay within
-          the free quota. Your key is stored only in this browser on your own machine, and is sent only to
-          Google's servers.
-        </p>
+        <p class="hint"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crea una chiave Google</a> con accesso a Gemini Live. Per ascoltare le risposte serve anche l’accesso a Gemini TTS.</p>
       </section>
-
-      <section>
-        <label for="targetLanguage">Target language</label>
-        <select id="targetLanguage"></select>
+      <section id="openaiSettings" hidden>
+        <label for="openaiKey">Chiave OpenAI per trascrizione, traduzione e sintesi vocale</label>
+        <input id="openaiKey" type="password" autocomplete="off" spellcheck="false">
+        <p class="hint"><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Crea una chiave OpenAI</a> con credito API. L’audio viene tradotto a brevi segmenti.</p>
       </section>
-
-      <section>
-        <label for="bufferMode">Playback smoothness</label>
-        <select id="bufferMode">
-          <option value="fast">Favor speed — lowest delay, more prone to dropouts on a weak connection</option>
-          <option value="balanced">Balanced (recommended)</option>
-          <option value="smooth">Favor smoothness — larger buffer, about one second slower, fewest interruptions</option>
-        </select>
-        <p class="hint">
-          If the translated speech keeps breaking up mid-sentence, choose <strong>Favor smoothness</strong>.
-          The buffer is adaptive: it grows when the network becomes unstable and shrinks back down once the
-          connection is steady, so the delay always stays as low as your network allows.
-        </p>
-      </section>
-
-      <section>
-        <label class="checkbox">
-          <input id="echoTargetLanguage" type="checkbox">
-          <span>When the source audio is already in the target language, read it back verbatim <span class="muted">(default: stay silent)</span></span>
-        </label>
-      </section>
-
-      <div class="actions">
-        <button id="save" class="btn-primary">Save settings</button>
-        <span id="savedNote" class="saved-note" role="status"></span>
-      </div>
+      <section><label for="targetLanguage">Lingua della traduzione e delle risposte</label><select id="targetLanguage"></select></section>
+      <section><label class="checkbox"><input id="echoTargetLanguage" type="checkbox">Leggi anche il parlato già nella lingua scelta</label></section>
     </div>
-
-    <footer>
-      <p>
-        Tip: keep the source tab's audio clear and use a stable connection for the smoothest translation.
-        This extension collects no data and sends nothing anywhere except to Google's servers.
-      </p>
-    </footer>
-  </main>
-  <script src="options.js"></script>
-</body>
+    <div class="card">
+      <h2>Video e ascolto</h2>
+      <section><label for="delaySeconds">Ritardo dell’immagine</label>
+        <select id="delaySeconds"><option value="0">Disattivato — video originale</option><option value="2">2 secondi</option><option value="5">5 secondi</option><option value="8">8 secondi</option><option value="12">12 secondi</option><option value="15">15 secondi</option></select>
+        <p class="hint">Ritarda i fotogrammi del player accessibile e programma le frasi tradotte sullo stesso intervallo. Se la voce arriva tardi, aumenta il ritardo; con OpenAI prova 8–12 secondi.</p>
+      </section>
+      <section><label for="bufferMode">Fluidità della voce</label>
+        <select id="bufferMode"><option value="fast">Minima latenza</option><option value="balanced">Bilanciata</option><option value="smooth">Più protezione dalle interruzioni</option></select>
+      </section>
+      <section><label for="replaySeconds">Parlato da riascoltare in pausa</label>
+        <select id="replaySeconds"><option value="5">5 secondi</option><option value="15">15 secondi</option><option value="30">30 secondi</option></select>
+      </section>
+    </div>
+    <div class="card">
+      <h2>Domande in pausa</h2>
+      <section><label for="assistantProvider">Servizio per gli approfondimenti</label>
+        <select id="assistantProvider"><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select>
+      </section>
+      <section><label for="assistantKey">Chiave separata dell’assistente (facoltativa)</label>
+        <input id="assistantKey" type="password" autocomplete="off" spellcheck="false">
+      </section>
+      <section><label for="assistantModel">Modello di testo (facoltativo)</label>
+        <input id="assistantModel" type="text" maxlength="100" spellcheck="false">
+        <p class="hint">Solo quando fai una domanda, l’assistente riceve il passaggio trascritto. Il menu sull’icona legge la risposta con il servizio scelto per la traduzione vocale. Si applicano le tariffe dei tuoi account.</p>
+      </section>
+      <div class="actions"><button class="btn-primary">Salva opzioni</button><span id="savedNote" role="status"></span></div>
+    </div>
+  </form>
+  <footer><p>Clic sull’icona per avviare o fermare. Clic destro per il pannello, il riascolto o una domanda vocale. Le trascrizioni rimangono nell’archivio locale del pannello.</p></footer>
+</main><script type="module" src="options.js"></script></body>
 </html>

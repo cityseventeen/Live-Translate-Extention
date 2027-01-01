@@ -4,7 +4,6 @@
   if (window.__liveTranslateLoaded) return;
   window.__liveTranslateLoaded = true;
 
-  const MAX_RAW = 600; // memory cap for accumulated transcript text
   const SHOW_OUT = 240; // visible caption window (translated text)
   const SHOW_IN = 150; // visible caption window (source text)
 
@@ -12,12 +11,18 @@
   let statusTextEl = null;
   let outputEl = null;
   let inputEl = null;
-  let rawOutput = '';
-  let rawInput = '';
   let removeTimer = null;
+  let media = null;
+  let sessionId = null;
+  let status = '';
+  let paused = false;
 
   function ensureOverlay() {
-    if (overlay && overlay.isConnected) return;
+    const root = document.fullscreenElement || document.body || document.documentElement;
+    if (overlay && overlay.isConnected) {
+      if (overlay.parentNode !== root) root.appendChild(overlay);
+      return;
+    }
     if (overlay) overlay.remove();
 
     overlay = document.createElement('div');
@@ -40,7 +45,7 @@
     overlay.appendChild(statusRow);
     overlay.appendChild(outputEl);
     overlay.appendChild(inputEl);
-    (document.body || document.documentElement).appendChild(overlay);
+    root.appendChild(overlay);
   }
 
   function removeOverlay() {
@@ -50,8 +55,6 @@
     }
     if (overlay) overlay.remove();
     overlay = null;
-    rawOutput = '';
-    rawInput = '';
   }
 
   function setStatus(state, text) {
@@ -75,49 +78,66 @@
     el.style.display = text ? '' : 'none';
   }
 
-  chrome.runtime.onMessage.addListener((message, sender) => {
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (!sender || sender.id !== chrome.runtime.id) return;
     if (!message || typeof message.type !== 'string') return;
 
+    if (message.type === 'attach') {
+      if (sessionId !== message.id) {
+        media?.close();
+        removeOverlay();
+        sessionId = message.id;
+        status = 'starting';
+        media = new LiveTranslateMedia(message.delay, snapshot => {
+          if (snapshot.paused !== paused && status === 'running') {
+            setStatus('on', snapshot.paused ? 'In pausa' : 'Traduzione attiva');
+          }
+          paused = snapshot.paused;
+          chrome.runtime.sendMessage({ target: 'offscreen', type: 'media', id: sessionId, media: snapshot }).catch(() => {});
+        });
+        paused = media.held;
+        setStatus('connecting', 'Connessione…');
+      }
+      respond(media.snapshot());
+      return;
+    }
+    if (!sessionId || message.id !== sessionId) return;
+    if (message.type === 'control') {
+      media.control(message.action).then(snapshot => respond({ media: snapshot }), error => respond({ error: error.message }));
+      return true;
+    }
+    if (message.type === 'notice') {
+      setStatus('error', message.text);
+      return;
+    }
     if (message.type === 'status') {
+      status = message.state;
       switch (message.state) {
-        case 'starting':
-          setStatus('connecting', 'Connecting…');
-          break;
         case 'running':
-          setStatus('on', 'Translating live');
+          setStatus('on', paused ? 'In pausa' : 'Traduzione attiva');
           break;
         case 'reconnecting':
-          setStatus('connecting', 'Connection lost — retrying…');
+          setStatus('connecting', 'Riconnessione…');
           break;
         case 'error':
-          setStatus('error', String(message.message || 'Something went wrong').slice(0, 300));
+        case 'stopped':
+          media.close();
+          sessionId = media = null;
+          if (message.state === 'stopped') {
+            removeOverlay();
+            break;
+          }
+          setStatus('error', String(message.message || 'Errore di traduzione').slice(0, 300));
           removeTimer = setTimeout(removeOverlay, 8000);
           break;
-        case 'stopped':
-          removeOverlay();
-          break;
       }
       return;
     }
 
-    if (message.type === 'transcript') {
+    if (message.type === 'caption') {
       ensureOverlay();
-      // Transcripts stream in as fragments — accumulate, then show a sliding window.
-      if (message.role === 'output') {
-        rawOutput = (rawOutput + message.text).slice(-MAX_RAW);
-        renderCaption(outputEl, rawOutput, SHOW_OUT);
-      } else {
-        rawInput = (rawInput + message.text).slice(-MAX_RAW);
-        renderCaption(inputEl, rawInput, SHOW_IN);
-      }
-      return;
-    }
-
-    if (message.type === 'turn') {
-      // Sentence boundary from the model: keep fragments from gluing together.
-      if (rawOutput && !rawOutput.endsWith(' ')) rawOutput += ' ';
-      if (rawInput && !rawInput.endsWith(' ')) rawInput += ' ';
+      renderCaption(outputEl, message.output, SHOW_OUT);
+      renderCaption(inputEl, message.input, SHOW_IN);
     }
   });
 })();

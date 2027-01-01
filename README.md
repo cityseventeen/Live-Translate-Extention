@@ -1,123 +1,42 @@
-# 🎧 Live Translate
+# Live Translate — doppiaggio e studio in pausa
 
-**Translate the audio of any Chrome tab in real time — one click, no setup rituals.**
+Fork di [LagonGit/Live-Translate-Extention](https://github.com/LagonGit/Live-Translate-Extention). Traduce l’audio di una scheda Chrome, può ritardare l’immagine per accompagnare il doppiaggio e conserva una trascrizione consultabile anche dopo la chiusura del video.
 
-Watching a Coursera lecture, sitting in a Zoom Web meeting, or catching a webinar in a language you don't speak? Click the extension icon once. You will hear a spoken translation and see live subtitles at the bottom of the page, within about a second.
+## Installazione
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="Assets/photo_2026-07-26_21-47-33.jpg" alt="Live subtitles overlaid on a YouTube video while its audio is translated in real time">
-    </td>
-    <td width="50%" valign="top">
-      <img src="Assets/photo_2026-07-26_21-38-24.jpg" alt="The Live Translate settings page, showing the API key field, target language, playback smoothness, and echo option">
-    </td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Translating live, with subtitles</sub></td>
-    <td align="center"><sub>Settings</sub></td>
-  </tr>
-</table>
+1. In **Chrome 116 o successivo** apri `chrome://extensions`, abilita **Modalità sviluppatore** e scegli **Carica estensione non pacchettizzata**. Seleziona la cartella di questo repository, quella che contiene `manifest.json`.
+2. Fissa l’icona alla barra. Con **clic destro → Opzioni**, scegli il servizio vocale, inserisci la relativa chiave e seleziona la lingua di destinazione (italiano per una nuova installazione). Puoi conservare entrambe le chiavi e cambiare servizio.
+3. Per fare domande, seleziona anche il provider dell’assistente e inserisci la sua chiave separata. Salva le opzioni e clicca l’icona sulla scheda del video. Un altro clic chiude la sessione e restituisce l’audio al player. Le modifiche alle opzioni si applicano dalla sessione successiva.
 
-- ⚡ **One click** — no model picker, no tab-sharing dialog, no per-session configuration
-- 🗣️ **Listen and read** — synthesized speech plus subtitles showing both the translation and the original transcript
-- 🌍 **70+ target languages** — Vietnamese by default, changeable at any time
-- 🎚️ **Tunable latency** — trade delay against smoothness to match your connection
-- 💸 **Free to run** — uses Google's free tier; no credit card required
-- 🔒 **No data collection** — no analytics, no intermediary server, no third parties
+| Servizio vocale | Come funziona | Chiave |
+|---|---|---|
+| Gemini Live | Flusso bidirezionale di parlato, trascrizione originale e tradotta; risposta vocale alle domande tramite Gemini TTS. | [Google AI Studio](https://aistudio.google.com/apikey) con accesso ai modelli Live/TTS. |
+| OpenAI | Trascrive brevi segmenti con `gpt-4o-mini-transcribe`, traduce con `gpt-4o-mini` e legge con `gpt-4o-mini-tts`. | [OpenAI Platform](https://platform.openai.com/api-keys) con accesso alle tre API. |
 
-Powered by the Live Translate API from Google AI Studio.
+Per l’assistente puoi abbinare **OpenAI** o **Gemini** a ciascuno dei due servizi vocali. È possibile indicare un modello di chat diverso nelle opzioni. Disponibilità, quote e costi dipendono dagli account API; non è necessario inserire chiavi nel codice.
 
-> **On languages:** the interface is in English — the translation is whatever you want it to be. Choose from 70+ target languages in the settings; Vietnamese is simply the default, not a limit.
+## Allineare video e voce
 
----
+In **Opzioni → Ritardo dell’immagine** scegli da 2 a 15 secondi, oppure disattiva il ritardo. Il player continua ad alimentare il traduttore; nella stessa pagina vedi i fotogrammi conservati nel buffer. La voce viene programmata a partire dal momento di acquisizione della frase, con lo stesso ritardo. All’avvio e dopo un salto nel video, la prima immagine resta ferma mentre il buffer si riempie. Se il servizio risponde oltre il ritardo scelto, la frase si sente appena disponibile: aumenta il ritardo se capita spesso. Con OpenAI prova **8–12 s**.
 
-## 📥 Installation (about 3 minutes)
+Questo sistema funziona anche con video HTML in diretta senza riavvolgimento: non scarica il filmato e non richiede una seconda riproduzione. L’anteprima usa fino a 12 fotogrammi al secondo e adatta la risoluzione per limitare la memoria. È un allineamento **per passaggio**, non labiale o parola per parola.
 
-### Step 1 — Download the extension
+Il pannello indica il ritardo effettivo. Video protetti, Picture-in-Picture, fullscreen nativo del singolo elemento video e iframe non accessibili possono consentire soltanto il doppiaggio in diretta. Senza un player controllabile, **Pausa** ferma la traduzione; la sorgente live può continuare. L’audio della scheda include eventuali altre sorgenti che suonano contemporaneamente.
 
-Click **Code → Download ZIP** at the top of this page, then **extract** the archive.
+## Durante la visione
 
-> Keep the extracted folder. Chrome loads the extension directly from that location — deleting or moving it will break the extension.
-
-### Step 2 — Load it into Chrome
-
-1. Open a new tab and go to `chrome://extensions`
-2. Enable **Developer mode** (toggle in the top-right corner)
-3. Click **Load unpacked** and select the extracted folder
-4. Pin the extension to your toolbar for quick access (🧩 icon → pin)
-
-### Step 3 — Get a free API key
-
-1. Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and click **Create API key**. Signing in with a Google account is all it takes — **no payment method required**.
-2. Copy the key.
-3. Click the extension icon. The settings page opens automatically on first run. Paste the key, verify it, and save.
-
-That's it. 🎉
-
----
-
-## ▶️ Usage
-
-| Action | How |
+| Azione | Come usarla |
 |---|---|
-| **Start translating** | Open the tab that is playing audio, then **click the extension icon**. The badge reads `ON`, the original audio is muted, and the translated speech plays with subtitles. |
-| **Stop** | **Click the icon again.** The original audio returns to normal. |
-| **Switch tabs** | Just click the icon in the new tab — the previous session stops on its own. |
-| **Change settings** | Right-click the icon → **Options**. |
+| **Pausa / Riprendi** | Usa il player, il pannello o il menu dell’icona. Il doppiaggio si ferma anche a metà frase. Riprendendo, si interrompono riascolto e lettura della risposta. Un salto nella timeline scarta il parlato in coda della vecchia posizione. |
+| **Riascolta** | Il pulsante mette in pausa e riproduce gli ultimi **15 s di voce già ascoltata**; puoi scegliere 5 o 30 s. Non fa arretrare il video e non richiede una nuova chiamata API. |
+| **Chiedi nel pannello** | Clic destro sull’icona → **Apri pannello e trascrizioni**. Scrivi una domanda, oppure scegli **Non ho capito** / **Approfondisci**. Leggi qui la risposta. |
+| **Chiedi senza pannello** | Scegli **Non ho capito** o **Approfondisci** direttamente nel menu dell’icona. La risposta viene letta dal servizio vocale configurato. |
+| **Ritrova un passaggio** | Nel pannello seleziona una sessione salvata: originale e traduzione hanno l’orario del video, o quello relativo alla sessione se il player è inaccessibile. Puoi esportare tutto in `.txt` o eliminare una sessione terminata. |
 
-### Available settings
+La prima domanda usa l’ultimo minuto **fino all’immagine in pausa**. Le domande successive nella stessa pausa ampliano la finestra a 2, 4, 8 e al massimo 15 minuti, con un limite sul testo inviato. Il contesto esclude le altre sessioni e i passaggi precedenti a un salto di posizione. I tempi sono stime dell’inizio di ogni passaggio; Gemini Live non restituisce timecode parola per parola.
 
-| Setting | What it does |
-|---|---|
-| **API key** | Your Google AI Studio key. Includes a built-in check so you can confirm the key works before saving. |
-| **Target language** | 70+ languages. Defaults to Vietnamese. |
-| **Playback smoothness** | Three profiles — *fast* (lowest delay, more prone to dropouts on a weak connection), *balanced* (recommended), and *smooth* (roughly one extra second of buffer, fewest interruptions). |
-| **Echo matching audio** | When the source audio is already in your target language, choose whether to re-read it verbatim or stay silent (silent by default). |
+## Dati e distribuzione
 
----
+Le chiavi e l’archivio restano nel profilo Chrome. Solo i servizi scelti ricevono i dati necessari alla traduzione, alla domanda o alla sintesi. Gli spezzoni per il replay restano in memoria. Dettagli: [PRIVACY.md](PRIVACY.md).
 
-## 💰 Cost
-
-The Live Translate model has a **free tier that costs nothing and requires no credit card** — the same tier you get using [aistudio.google.com/live](https://aistudio.google.com/live) directly.
-
-Charges (~$0.037 per minute of audio) apply only if you have enabled billing on your Google Cloud account **and** exceed the free-tier quota.
-
-⚠️ **Free-tier caveat:** Google may use free-tier data to improve its products. Do not use this extension for confidential material.
-
----
-
-## 🔒 Privacy
-
-- Your API key is stored **only on your machine** via `chrome.storage.local`, and is transmitted only to Google's API endpoint over TLS.
-- The extension does **not** run scripts on the pages you browse. Subtitles are injected solely into the tab where you clicked the icon, using the narrowly scoped `activeTab` permission.
-- No analytics, no remotely hosted code, no third-party services. The complete source is in this repository and is short enough to audit yourself.
-
-### Permissions and why they are needed
-
-| Permission | Purpose |
-|---|---|
-| `tabCapture` | Captures the audio stream of the tab you explicitly activate. This is the extension's core function. |
-| `offscreen` | Audio capture and playback require `AudioContext`, which service workers cannot use. An offscreen document handles PCM processing. |
-| `storage` | Persists your API key and preferences locally. |
-| `activeTab` | Limits page access to the single tab you act on, avoiding broad host permissions. |
-| `scripting` | Injects the subtitle overlay into that one tab, on demand. |
-
----
-
-## 🛠️ Troubleshooting
-
-| Symptom | Fix |
-|---|---|
-| Badge shows `ERR` | Browser-internal pages (`chrome://`, the Chrome Web Store) cannot be captured. Try an ordinary website. |
-| Connection error asking you to re-check the API key | Open the settings page and run the key check. Create a new key if it fails. |
-| Subtitles appear but no translated speech | Check your system volume, then click the icon twice (stop, then start again). |
-| Subtitles vanish after navigating within the tab | Audio translation continues. Click the icon twice to restore the overlay. |
-| Repeated reconnection messages | An unstable network. The extension retries automatically, up to four times. |
-| Choppy or dropped words | Open **Options** and switch playback smoothness to *smooth*. |
-
----
-
-## License
-
-[MIT](LICENSE) — free to use, modify, and distribute. Copyright © 2026 Long Lagon.
+Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. Per creare lo ZIP: `./build.sh`. Licenza [MIT](LICENSE); progetto originale di Long Lagon.

@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] — 2027-01-01 (cityseventeen fork)
+
+- Choose Gemini Live or OpenAI for spoken translation. The optional study assistant has its own provider, model and API key.
+- Delay the picture on supported HTML players, pause dubbing with the player, and replay the last 5, 15 or 30 seconds of heard speech.
+- Keep and export local timestamped transcripts. Ask follow-up questions in the Italian side panel, or hear the answer using the toolbar icon’s context menu.
+
 ## [1.4.0] — 2026-07-26
 
 ### Changed

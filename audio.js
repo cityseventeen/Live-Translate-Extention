@@ -1,0 +1,208 @@
+export const INPUT_RATE = 16000;
+export const VOICE_RATE = 24000;
+
+// The worklet's native sample rate depends on the capture device. Providers
+// receive 100 ms packets of mono PCM16, regardless of the browser's block size.
+export class InputPackets {
+  constructor(rate) {
+    this.rate = rate;
+    this.block = new Float32Array(Math.round(rate / 10));
+    this.used = 0;
+  }
+
+  push(samples, consume) {
+    let offset = 0;
+    while (offset < samples.length) {
+      const take = Math.min(samples.length - offset, this.block.length - this.used);
+      this.block.set(samples.subarray(offset, offset + take), this.used);
+      offset += take;
+      this.used += take;
+      if (this.used === this.block.length) this.flush(consume);
+    }
+  }
+
+  flush(consume) {
+    if (!this.used) return;
+    const length = Math.round(this.used * INPUT_RATE / this.rate);
+    const pcm = new Int16Array(length);
+    let energy = 0;
+    for (let i = 0; i < length; i++) {
+      const index = i * this.rate / INPUT_RATE;
+      const left = Math.floor(index);
+      const a = this.block[left];
+      const b = this.block[Math.min(left + 1, this.used - 1)];
+      const sample = Math.max(-1, Math.min(1, a + (index - left) * (b - a)));
+      energy += sample * sample;
+      pcm[i] = Math.round(sample * (sample < 0 ? 32768 : 32767));
+    }
+    this.used = 0;
+    if (length) consume(pcm, energy / length > 0.000025);
+  }
+}
+
+export function wavFile(packets) {
+  const size = packets.reduce((sum, packet) => sum + packet.byteLength, 0);
+  const header = new ArrayBuffer(44);
+  const view = new DataView(header);
+  const label = (offset, text) => {
+    for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+  };
+  label(0, 'RIFF');
+  view.setUint32(4, 36 + size, true);
+  label(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, INPUT_RATE, true);
+  view.setUint32(28, INPUT_RATE * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  label(36, 'data');
+  view.setUint32(40, size, true);
+  return new Blob([header, ...packets], { type: 'audio/wav' });
+}
+
+export function encodePCM(pcm) {
+  return btoa(String.fromCharCode(...new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength)));
+}
+
+export function decodeBase64(text) {
+  return Uint8Array.from(atob(text), char => char.charCodeAt(0));
+}
+
+export function voiceBuffer(context, bytes, rate = VOICE_RATE) {
+  const length = Math.floor(bytes.byteLength / 2);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const buffer = context.createBuffer(1, length, rate);
+  const channel = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) channel[i] = view.getInt16(i * 2, true) / 32768;
+  return buffer;
+}
+
+// Include only speech that actually reached the listener. The final buffer may
+// be halfway through when the player pauses; future scheduled speech is excluded.
+export function heardSlices(history, now, seconds) {
+  const result = [];
+  let remaining = seconds;
+  for (let i = history.length - 1; i >= 0 && remaining > 0; i--) {
+    const { buffer, start, rate } = history[i];
+    const heard = Math.min(buffer.duration / rate, now - start);
+    if (heard <= 0) continue;
+    const take = Math.min(remaining, heard);
+    result.push({ buffer, rate, offset: (heard - take) * rate, duration: take * rate });
+    remaining -= take;
+  }
+  return result.reverse();
+}
+
+function play(context, nodes, buffer, start, rate = 1, offset = 0, duration = buffer.duration) {
+  const node = context.createBufferSource();
+  node.buffer = buffer;
+  node.playbackRate.value = rate;
+  node.connect(context.destination);
+  nodes.add(node);
+  node.onended = () => {
+    nodes.delete(node);
+    node.disconnect();
+  };
+  node.start(start, offset, duration);
+  return node;
+}
+
+function stopNodes(nodes) {
+  for (const node of nodes) {
+    node.stop();
+    node.disconnect();
+  }
+  nodes.clear();
+}
+
+const LEADS = { fast: [0.2, 0.6], balanced: [0.4, 1.2], smooth: [0.8, 2] };
+
+export class VoicePlayback {
+  constructor(context, auxiliary, settings) {
+    this.context = context;
+    this.auxiliary = auxiliary; // remains running for replay and answers during a pause
+    this.nodes = new Set();
+    this.auxNodes = new Set();
+    this.seconds = settings.replaySeconds;
+    [this.minLead, this.maxLead] = LEADS[settings.bufferMode] || LEADS.balanced;
+    this.clear();
+  }
+
+  clear() {
+    stopNodes(this.nodes);
+    this.stopAux();
+    this.history = [];
+    this.next = 0;
+    this.lead = this.minLead;
+    this.lastAdjustment = 0;
+  }
+
+  schedule(bytes, due, rateHz) {
+    const now = this.context.currentTime;
+    const buffer = voiceBuffer(this.context, bytes, rateHz);
+    if (this.next > 0 && now > this.next && now - this.next < 1.5) {
+      this.lead = Math.min(this.maxLead, this.lead + 0.2);
+      this.lastAdjustment = now;
+    } else if (now - this.lastAdjustment > 20) {
+      this.lead = Math.max(this.minLead, this.lead - 0.1);
+      this.lastAdjustment = now;
+    }
+    const start = Math.max(due, this.next > now ? this.next : now + this.lead);
+    const backlog = start - Math.max(now + this.lead, due);
+    const rate = backlog > 3 ? 1.12 : backlog > 1.5 ? 1.06 : 1;
+    const node = play(this.context, this.nodes, buffer, start, rate);
+    this.next = start + buffer.duration / rate;
+    this.history.push({ buffer, start, rate, node });
+
+    // Retain the last N seconds of heard *speech*, even after a long silence.
+    let heard = 0;
+    for (let i = this.history.length - 1; i >= 0; i--) {
+      const item = this.history[i];
+      heard += Math.max(0, Math.min(item.buffer.duration / item.rate, now - item.start));
+      if (heard >= this.seconds) {
+        this.history.splice(0, i);
+        break;
+      }
+    }
+    return start;
+  }
+
+  changeDelay(delta) {
+    // Entering/leaving PiP or native fullscreen can change the effective
+    // picture delay. Move only speech that has not reached the listener yet.
+    const now = this.context.currentTime;
+    let next = now;
+    for (const item of this.history) {
+      if (item.start > now) {
+        item.node.stop();
+        item.start = Math.max(next, item.start + delta);
+        item.node = play(this.context, this.nodes, item.buffer, item.start, item.rate);
+      }
+      next = Math.max(next, item.start + item.buffer.duration / item.rate);
+    }
+    this.next = next;
+  }
+
+  stopAux() {
+    stopNodes(this.auxNodes);
+  }
+
+  replay() {
+    this.stopAux();
+    const clips = heardSlices(this.history, this.context.currentTime, this.seconds);
+    if (!clips.length) throw new Error('Non hai ancora ascoltato una traduzione da riascoltare.');
+    let next = this.auxiliary.currentTime;
+    for (const { buffer, rate, offset, duration } of clips) {
+      play(this.auxiliary, this.auxNodes, buffer, next, rate, offset, duration);
+      next += duration / rate;
+    }
+  }
+
+  speakAndWait(bytes, rate, signal) {
+    if (signal.aborted) return;
+    const node = play(this.auxiliary, this.auxNodes, voiceBuffer(this.auxiliary, bytes, rate), this.auxiliary.currentTime);
+    return new Promise(resolve => node.addEventListener('ended', resolve, { once: true }));
+  }
+}

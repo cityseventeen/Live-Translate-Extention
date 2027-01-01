@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Translate — Studio</title>
+  <link rel="stylesheet" href="options.css">
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body><main>
+  <header><h1>Live Translate</h1><button id="options">Opzioni</button></header>
+  <section class="card" aria-labelledby="player">
+    <h2 id="player">Sessione attiva</h2>
+    <p id="status">Caricamento…</p><p id="sync" class="hint"></p>
+    <div class="buttons"><button id="toggle" disabled>Pausa</button><button id="replay" disabled>Riascolta 15 s</button></div>
+  </section>
+  <section class="card" aria-labelledby="study">
+    <h2 id="study">Domande sul passaggio</h2>
+    <p class="hint">La domanda mette in pausa il player. La prima usa l’ultimo minuto visibile; le successive includono progressivamente più contesto.</p>
+    <form id="ask"><label for="question">La tua domanda</label>
+      <textarea id="question" rows="2" maxlength="4000" placeholder="Cosa intendeva dire?" required></textarea>
+      <div class="buttons"><button id="submit" disabled>Chiedi</button>
+        <button class="quick" type="button" disabled>Non ho capito</button><button class="quick" type="button" disabled>Approfondisci</button></div>
+    </form>
+    <div id="conversation" aria-live="polite"></div>
+  </section>
+  <p id="notice" role="status"></p>
+  <section class="card" aria-labelledby="archive">
+    <h2 id="archive">Trascrizioni salvate</h2>
+    <label for="sessions">Sessione da leggere</label><select id="sessions"></select>
+    <div class="buttons"><button id="export" disabled>Esporta .txt</button><button id="delete" disabled>Elimina</button></div>
+    <p class="hint" id="count"></p><button id="more" hidden>Mostra passaggi precedenti</button>
+    <ol id="cues"></ol>
+  </section>
+</main><script type="module" src="panel.js"></script></body>
+</html>

@@ -1,194 +1,202 @@
-const OFFSCREEN_URL = 'offscreen.html';
+import { loadSettings, translationKey } from './settings.js';
 
-// Active-tab state lives in chrome.storage.session, not in memory: MV3 service
-// workers are killed at will and an in-memory Map would forget a running session.
-async function getActiveTabId() {
-  const { activeTabId } = await chrome.storage.session.get('activeTabId');
-  return typeof activeTabId === 'number' ? activeTabId : null;
-}
-
-async function setActiveTabId(tabId) {
-  if (tabId === null) {
-    await chrome.storage.session.remove('activeTabId');
-  } else {
-    await chrome.storage.session.set({ activeTabId: tabId });
-  }
-}
-
-async function hasOffscreenDocument() {
-  const contexts = await chrome.runtime.getContexts({
-    contextTypes: ['OFFSCREEN_DOCUMENT'],
-    documentUrls: [chrome.runtime.getURL(OFFSCREEN_URL)],
+const OFFSCREEN = chrome.runtime.getURL('offscreen.html');
+const PANEL = chrome.runtime.getURL('panel.html');
+const MENU = {
+  panel: 'Apri pannello e trascrizioni', toggle: 'Pausa / Riprendi',
+  replay: 'Riascolta gli ultimi secondi', clarify: 'Non ho capito', expand: 'Approfondisci',
+};
+chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    for (const [id, title] of Object.entries(MENU)) chrome.contextMenus.create({ id, title, contexts: ['action'] });
   });
-  return contexts.length > 0;
+});
+
+const active = async () => (await chrome.storage.session.get('active')).active;
+const hasOffscreen = async () => (await chrome.runtime.getContexts({
+  contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [OFFSCREEN],
+})).length > 0;
+const panelEvent = message => chrome.runtime.sendMessage({ target: 'panel', ...message }).catch(() => {});
+let lifecycle = Promise.resolve();
+function serialize(operation) {
+  const next = lifecycle.then(operation);
+  lifecycle = next.catch(() => {});
+  return next;
 }
 
-async function ensureOffscreenDocument() {
-  if (await hasOffscreenDocument()) return;
-  await chrome.offscreen.createDocument({
-    url: OFFSCREEN_URL,
-    reasons: ['USER_MEDIA', 'AUDIO_PLAYBACK'],
-    justification:
-      'Capture tab audio, stream it to the Google Live API for real-time translation, and play the translated audio back.',
-  });
+async function offscreen(type, id, fields = {}) {
+  const reply = await chrome.runtime.sendMessage({ target: 'offscreen', type, id, ...fields });
+  if (!reply?.ok) throw new Error(reply?.error || 'Documento audio non disponibile.');
+  return reply.value;
 }
 
-async function closeOffscreenDocument() {
-  if (!(await hasOffscreenDocument())) return;
-  try {
-    await chrome.offscreen.closeDocument();
-  } catch (e) {}
+async function tabMessage(item, message) {
+  return chrome.tabs.sendMessage(item.tabId, { id: item.id, ...message }).catch(() => null);
 }
 
-function sendToOffscreen(message) {
-  return chrome.runtime.sendMessage({ target: 'offscreen', ...message }).catch(() => {});
-}
-
-async function setBadge(tabId, text, color) {
-  try {
-    await chrome.action.setBadgeText({ tabId, text });
-    if (color) await chrome.action.setBadgeBackgroundColor({ tabId, color });
-  } catch (e) {}
-}
-
-async function notifyTab(tabId, message) {
-  try {
-    await chrome.tabs.sendMessage(tabId, message);
-  } catch (e) {
-    // No content script on this page (chrome://, Web Store, ...) — audio still works.
-  }
-}
-
-async function injectContentScript(tabId) {
-  try {
-    await chrome.scripting.insertCSS({ target: { tabId }, files: ['content.css'] });
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-
-async function startTranslation(tab) {
-  const { apiKey, targetLanguageCode, echoTargetLanguage, bufferMode } = await chrome.storage.local.get([
-    'apiKey',
-    'targetLanguageCode',
-    'echoTargetLanguage',
-    'bufferMode',
+async function badge(tabId, text, title) {
+  const color = text === 'ON' ? '#16a34a' : '#b45309';
+  await Promise.allSettled([
+    chrome.action.setBadgeText({ tabId, text }), chrome.action.setBadgeBackgroundColor({ tabId, color }),
+    chrome.action.setTitle({ tabId, title: title || 'Avvia / ferma la traduzione' }),
   ]);
+}
 
-  if (!apiKey) {
-    chrome.runtime.openOptionsPage();
+async function problem(tabId, text, item) {
+  await badge(tabId, '!', text);
+  await panelEvent({ type: 'notice', text });
+  if (item) await tabMessage(item, { type: 'notice', text });
+}
+
+async function attach(item) {
+  try {
+    const target = { tabId: item.tabId };
+    await chrome.scripting.insertCSS({ target, files: ['content.css'] });
+    await chrome.scripting.executeScript({ target, files: ['media.js', 'content.js'] });
+    return await tabMessage(item, { type: 'attach', delay: item.delaySeconds });
+  } catch {
+    return null; // restricted document: tab audio and session-relative cues still work
+  }
+}
+
+function initialMedia() {
+  return { epoch: crypto.randomUUID(), sampledAt: 0, hasMedia: false, position: null,
+    visible: null, rate: 1, paused: false, ended: false, delay: 0 };
+}
+
+async function start(tab, previous) {
+  const settings = await loadSettings();
+  if (!translationKey(settings)) {
+    await chrome.runtime.openOptionsPage();
     return;
   }
-
-  // Grab the stream ID first, while the click's activeTab grant is fresh.
+  settings.assistantKey = settings.assistantKeys[settings.assistantProvider] || '';
+  settings.assistantModel = settings.assistantModels[settings.assistantProvider] || '';
+  delete settings.assistantKeys;
+  delete settings.assistantModels;
+  if (previous) await stop(previous);
+  // Stream IDs are short-lived. Obtain one after any previous transcript drain.
   const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
-
-  // Only one session at a time: stop any previous tab before starting this one.
-  const prevTabId = await getActiveTabId();
-  if (prevTabId !== null) await stopTranslation(prevTabId);
-
-  await ensureOffscreenDocument();
-  await injectContentScript(tab.id);
-  await notifyTab(tab.id, { type: 'status', state: 'starting' });
-
-  await sendToOffscreen({
-    type: 'start',
-    tabId: tab.id,
-    streamId,
-    apiKey,
-    targetLanguageCode: targetLanguageCode || 'vi',
-    echoTargetLanguage: !!echoTargetLanguage,
-    bufferMode: bufferMode || 'balanced',
-  });
-
-  await setActiveTabId(tab.id);
-  await setBadge(tab.id, 'ON', '#16a34a');
-}
-
-async function stopTranslation(tabId, { notifyStopped = true } = {}) {
-  await sendToOffscreen({ type: 'stop', tabId });
-  await closeOffscreenDocument();
-  await setActiveTabId(null);
-  await setBadge(tabId, '');
-  if (notifyStopped) await notifyTab(tabId, { type: 'status', state: 'stopped' });
-}
-
-let clickBusy = false;
-
-chrome.action.onClicked.addListener(async (tab) => {
-  if (!tab || typeof tab.id !== 'number' || clickBusy) return;
-  clickBusy = true;
+  const item = { id: crypto.randomUUID(), tabId: tab.id, title: tab.title || 'Scheda', delaySeconds: settings.delaySeconds };
+  await chrome.storage.session.set({ active: item, lastNotice: '' });
   try {
-    const activeTabId = await getActiveTabId();
-    if (activeTabId === tab.id) {
-      await stopTranslation(tab.id);
-    } else {
-      await startTranslation(tab);
-    }
-  } catch (err) {
-    console.error('startTranslation failed', err);
-    await setBadge(tab.id, 'ERR', '#dc2626');
-    await notifyTab(tab.id, {
-      type: 'status',
-      state: 'error',
-      message: 'Cannot capture audio from this tab. Browser-internal pages (chrome://, the Web Store) are not supported.',
+    if (!(await hasOffscreen())) await chrome.offscreen.createDocument({
+      url: 'offscreen.html', reasons: ['USER_MEDIA', 'AUDIO_PLAYBACK'],
+      justification: 'Capture the selected tab, translate its audio and play dubbing, replay and spoken answers.',
     });
-    setTimeout(() => setBadge(tab.id, ''), 4000);
-  } finally {
-    clickBusy = false;
+    const media = await attach(item) || initialMedia();
+    await offscreen('start', item.id, { ...item, settings, streamId, media });
+    await badge(tab.id, 'ON');
+    await panelEvent({ type: 'sessions' });
+  } catch (error) {
+    await stop(item, error.message);
   }
+}
+
+async function stop(item, error = '') {
+  if ((await active())?.id !== item.id) return;
+  await tabMessage(item, { type: 'status', state: error ? 'error' : 'stopped', message: error });
+  if (await hasOffscreen()) {
+    try {
+      const warning = await offscreen('stop', item.id);
+      error = error || warning || '';
+    } catch { /* a failed start may already have released its capture */ }
+    finally { await chrome.offscreen.closeDocument().catch(() => {}); }
+  }
+  await finalize(item, error);
+}
+
+async function finalize(item, error) {
+  await chrome.storage.session.remove('active');
+  await chrome.storage.session.set({ lastNotice: error });
+  await badge(item.tabId, error ? 'ERR' : '', error);
+  await tabMessage(item, { type: 'status', state: error ? 'error' : 'stopped', message: error });
+  await panelEvent({ type: 'ended', id: item.id, text: error });
+}
+
+chrome.action.onClicked.addListener(tab => {
+  serialize(async () => {
+    const item = await active();
+    if (item?.tabId === tab.id) await stop(item);
+    else await start(tab, item);
+  }).catch(error => problem(tab.id, error.message));
 });
 
-chrome.tabs.onRemoved.addListener(async (tabId) => {
-  if ((await getActiveTabId()) === tabId) {
-    await stopTranslation(tabId, { notifyStopped: false });
+async function control(item, action, question, spoken) {
+  if (!['toggle', 'replay', 'ask'].includes(action)) throw new Error('Comando sconosciuto.');
+  if (action === 'ask' && (!question?.trim() || question.length > 4000)) throw new Error('Scrivi una domanda (massimo 4000 caratteri).');
+  const reply = await tabMessage(item, { type: 'control', action: action === 'toggle' ? 'toggle' : 'pause' });
+  if (reply?.error) throw new Error(reply.error);
+  return offscreen('control', item.id, { action, media: reply?.media, question, spoken: !!spoken });
+}
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  const key = info.menuItemId;
+  if (key === 'panel') {
+    // open() needs the menu's user gesture (before any await).
+    chrome.sidePanel.open({ windowId: tab.windowId }).catch(error => problem(tab.id, error.message));
+    return;
   }
+  (async () => {
+    const item = await active();
+    if (item?.tabId !== tab.id) return problem(tab.id, 'Avvia la traduzione su questa scheda con un clic sull’icona.');
+    const ask = key === 'clarify' || key === 'expand';
+    try { await control(item, ask ? 'ask' : key, MENU[key], ask); }
+    catch (error) { await problem(tab.id, error.message, item); }
+  })();
 });
 
-// The overlay dies on navigation while audio capture survives it — try to
-// re-inject so transcripts come back. Fails silently on cross-origin navigations
-// (activeTab grant is gone) and the translation keeps running audio-only.
-chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
-  if (changeInfo.status !== 'complete') return;
-  if ((await getActiveTabId()) !== tabId) return;
-  if (await injectContentScript(tabId)) {
-    await notifyTab(tabId, { type: 'status', state: 'running' });
-  }
+chrome.tabs.onRemoved.addListener(tabId => {
+  serialize(async () => {
+    const item = await active();
+    if (item?.tabId === tabId) await stop(item);
+  });
 });
 
-// Relay messages from the offscreen document to the right tab's overlay.
-chrome.runtime.onMessage.addListener((message, sender) => {
-  if (!message || message.target !== 'background') return;
-  if (!sender || sender.id !== chrome.runtime.id) return;
-  const tabId = message.tabId;
-  if (typeof tabId !== 'number') return;
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (!change.status) return;
+  serialize(async () => {
+    const item = await active();
+    if (item?.tabId !== tabId) return;
+    if (change.status === 'loading') await offscreen('detached', item.id);
+    if (change.status === 'complete' && await attach(item)) {
+      await tabMessage(item, { type: 'status', state: 'running' });
+    }
+  });
+});
 
+async function receive(message, sender) {
+  if (sender.url === PANEL && message.type === 'state') return serialize(panelState);
+  const item = await active();
+  if (sender.url === PANEL) {
+    if (!item || item.id !== message.id) throw new Error('Avvia la traduzione su una scheda.');
+    return control(item, message.action, message.question, false);
+  }
+  if (sender.url !== OFFSCREEN || !item || item.id !== message.id || item.tabId !== message.tabId) return;
   switch (message.type) {
-    case 'ready':
-      notifyTab(tabId, { type: 'status', state: 'running' });
-      break;
-    case 'reconnecting':
-      notifyTab(tabId, { type: 'status', state: 'reconnecting' });
-      break;
-    case 'transcript': {
-      const role = message.role === 'input' ? 'input' : 'output';
-      const text = typeof message.text === 'string' ? message.text.slice(0, 2000) : '';
-      if (text) notifyTab(tabId, { type: 'transcript', role, text });
-      break;
-    }
-    case 'turn':
-      notifyTab(tabId, { type: 'turn' });
-      break;
-    case 'error': {
-      const msg = typeof message.message === 'string' ? message.message.slice(0, 300) : 'Unknown error';
-      notifyTab(tabId, { type: 'status', state: 'error', message: msg });
-      stopTranslation(tabId, { notifyStopped: false });
-      break;
-    }
-    case 'ended':
-      stopTranslation(tabId);
-      break;
+    case 'ended': case 'error':
+      return serialize(() => stop(item, message.type === 'error' ? message.text : ''));
+    case 'caption':
+      return tabMessage(item, { type: 'caption', input: message.input, output: message.output });
+    case 'status':
+      return tabMessage(item, { type: 'status', state: message.state });
+    case 'notice':
+      return problem(item.tabId, message.text, item);
   }
+}
+
+async function panelState() {
+  const item = await active();
+  if (!item) return { notice: (await chrome.storage.session.get('lastNotice')).lastNotice };
+  if (await hasOffscreen()) return offscreen('state', item.id);
+  const notice = 'La cattura si è interrotta. La trascrizione salvata è disponibile.';
+  await finalize(item, notice);
+  return { notice };
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.target !== 'background' || sender.id !== chrome.runtime.id) return;
+  receive(message, sender).then(value => respond({ ok: true, value }), error => respond({ ok: false, error: error.message }));
+  return true;
 });

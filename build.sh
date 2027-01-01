@@ -26,6 +26,11 @@ mkdir -p "$STAGE"
 FILES=(
   manifest.json
   background.js
+  settings.js
+  transcripts.js
+  audio.js
+  providers.js
+  media.js
   content.js
   content.css
   offscreen.html
@@ -33,6 +38,9 @@ FILES=(
   options.html
   options.css
   options.js
+  panel.html
+  panel.js
+  panel.css
   pcm-worklet.js
 )
 for f in "${FILES[@]}"; do

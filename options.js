@@ -1,4 +1,6 @@
-// BCP-47 codes supported by the Live Translate model (per ai.google.dev docs).
+import { loadSettings } from './settings.js';
+
+// BCP-47 codes supported by the Live Translate model.
 const LANGUAGES = [
   ['vi', 'Vietnamese'],
   ['en', 'English'],
@@ -31,7 +33,6 @@ const testResultEl = document.getElementById('testResult');
 const targetLanguageSelect = document.getElementById('targetLanguage');
 const bufferModeSelect = document.getElementById('bufferMode');
 const echoCheckbox = document.getElementById('echoTargetLanguage');
-const saveButton = document.getElementById('save');
 const savedNote = document.getElementById('savedNote');
 
 for (const [code, name] of LANGUAGES) {
@@ -41,18 +42,29 @@ for (const [code, name] of LANGUAGES) {
   targetLanguageSelect.appendChild(opt);
 }
 
-async function load() {
-  const { apiKey, targetLanguageCode, echoTargetLanguage, bufferMode } = await chrome.storage.local.get([
-    'apiKey',
-    'targetLanguageCode',
-    'echoTargetLanguage',
-    'bufferMode',
-  ]);
-  if (apiKey) apiKeyInput.value = apiKey;
-  targetLanguageSelect.value = targetLanguageCode || 'vi';
-  bufferModeSelect.value = bufferMode || 'balanced';
-  echoCheckbox.checked = !!echoTargetLanguage;
+const field = id => document.getElementById(id);
+let settings;
+let assistantProvider;
+
+function showProvider() {
+  field('geminiSettings').hidden = field('provider').value !== 'gemini';
+  field('openaiSettings').hidden = field('provider').value !== 'openai';
 }
+
+function saveAssistantFields() {
+  settings.assistantKeys[assistantProvider] = field('assistantKey').value.trim();
+  settings.assistantModels[assistantProvider] = field('assistantModel').value.trim();
+}
+
+function showAssistant() {
+  assistantProvider = field('assistantProvider').value;
+  field('assistantKey').value = settings.assistantKeys[assistantProvider] || '';
+  field('assistantModel').value = settings.assistantModels[assistantProvider] || '';
+  field('assistantModel').placeholder = assistantProvider === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash';
+}
+
+field('provider').addEventListener('change', showProvider);
+field('assistantProvider').addEventListener('change', () => { saveAssistantFields(); showAssistant(); });
 
 toggleKeyButton.addEventListener('click', () => {
   apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
@@ -66,44 +78,51 @@ function setTestResult(text, cls) {
 testKeyButton.addEventListener('click', async () => {
   const key = apiKeyInput.value.trim();
   if (!key) {
-    setTestResult('Enter an API key first.', 'warn');
+    setTestResult('Inserisci prima la chiave Google.', 'warn');
     return;
   }
-  setTestResult('Testing…', 'pending');
+  setTestResult('Verifica…', 'pending');
   testKeyButton.disabled = true;
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=${encodeURIComponent(key)}`,
-      { signal: controller.signal }
+      'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',
+      { signal: AbortSignal.timeout(8000), headers: { 'x-goog-api-key': key }, redirect: 'error' }
     );
-    clearTimeout(timer);
     if (res.ok) {
-      setTestResult('✓ Key is valid and working.', 'ok');
+      setTestResult('Google accetta la chiave.', 'ok');
     } else if (res.status === 400 || res.status === 401 || res.status === 403) {
-      setTestResult(`✗ Key is invalid or was rejected (HTTP ${res.status}).`, 'err');
+      setTestResult(`Chiave rifiutata (HTTP ${res.status}).`, 'err');
     } else {
-      setTestResult(`Google returned HTTP ${res.status}. Please try again later.`, 'err');
+      setTestResult(`Google: HTTP ${res.status}.`, 'err');
     }
   } catch (e) {
-    setTestResult('Could not reach Google. Check your network connection.', 'err');
+    setTestResult('Impossibile contattare Google.', 'err');
   } finally {
     testKeyButton.disabled = false;
   }
 });
 
-saveButton.addEventListener('click', async () => {
-  const key = apiKeyInput.value.trim();
-  await chrome.storage.local.set({
-    apiKey: key,
-    targetLanguageCode: targetLanguageSelect.value,
-    echoTargetLanguage: echoCheckbox.checked,
-    bufferMode: bufferModeSelect.value,
-  });
-  savedNote.textContent = key ? 'Saved. Now just click the extension icon on the tab you want translated.' : 'Saved (no API key set).';
-  savedNote.classList.add('show');
-  setTimeout(() => savedNote.classList.remove('show'), 4000);
+field('settings').addEventListener('submit', async event => {
+  event.preventDefault();
+  saveAssistantFields();
+  try {
+    await chrome.storage.local.set({
+      provider: field('provider').value, apiKey: apiKeyInput.value.trim(), openaiKey: field('openaiKey').value.trim(),
+      targetLanguageCode: targetLanguageSelect.value, echoTargetLanguage: echoCheckbox.checked, bufferMode: bufferModeSelect.value,
+      delaySeconds: Number(field('delaySeconds').value), replaySeconds: Number(field('replaySeconds').value),
+      assistantProvider, assistantKeys: settings.assistantKeys, assistantModels: settings.assistantModels,
+    });
+    savedNote.textContent = 'Salvato. Le opzioni si applicano dalla prossima sessione.';
+  } catch (error) {
+    savedNote.textContent = error.message;
+  }
 });
 
-load();
+settings = await loadSettings();
+for (const id of ['provider', 'apiKey', 'openaiKey', 'bufferMode', 'delaySeconds', 'replaySeconds', 'assistantProvider']) {
+  field(id).value = settings[id];
+}
+targetLanguageSelect.value = settings.targetLanguageCode;
+echoCheckbox.checked = settings.echoTargetLanguage;
+showProvider();
+showAssistant();

@@ -1,86 +1,20 @@
-# Privacy Policy — Live Translate
+# Privacy — Live Translate (fork cityseventeen)
 
-**Last updated: 26 July 2026**
+Aggiornamento: 1 gennaio 2027.
 
-Live Translate is a Chrome extension that translates the audio playing in a
-browser tab in real time. This policy states exactly what data the extension
-touches, where it goes, and what it never does.
+Il fork non usa server intermedi, telemetria o codice remoto. La cattura parte con un clic esplicito sull’icona e riguarda una scheda alla volta.
 
-## Summary
-
-The developer of Live Translate operates no servers and receives no data of any
-kind. Nothing you do with this extension is visible to the developer.
-
-## What the extension handles
-
-**Your API key.** You supply your own Google AI Studio API key. It is stored
-locally in your browser through `chrome.storage.local` and never leaves your
-machine except in requests sent directly to Google's API endpoint over TLS.
-
-**Tab audio.** While a translation session is active, the audio of the tab you
-explicitly activated is captured and streamed directly from your browser to
-Google's Live Translate API so it can be translated. Audio is processed in memory
-only. It is never written to disk, never retained after the session ends, and
-never sent anywhere other than Google.
-
-**Transcripts.** The translated text and the original transcript are shown as
-subtitles in the tab. They are held in memory only and are discarded when you
-stop the session or close the tab.
-
-**Your settings.** Target language, playback smoothness, and the verbatim-echo
-option are stored locally in `chrome.storage.local`.
-
-## What the extension does not do
-
-- No analytics, telemetry, crash reporting, or usage tracking
-- No advertising and no advertising identifiers
-- No developer-operated server or intermediary of any kind
-- No selling or transferring of data to third parties
-- No use of data for creditworthiness or lending purposes
-- No use of data for any purpose unrelated to translation
-- No remotely hosted or dynamically executed code
-- No scripts injected into pages you merely browse; the subtitle overlay is added
-  only to the specific tab where you clicked the extension icon
-
-## Third-party processing by Google
-
-Translation is performed by Google's Live Translate API. While a session is
-running, your tab audio is transmitted to Google and is subject to Google's own
-terms and privacy practices:
-
-- [Google Privacy Policy](https://policies.google.com/privacy)
-- [Gemini API Additional Terms of Service](https://ai.google.dev/gemini-api/terms)
-
-**Important:** on Google's free tier, Google may use submitted content to improve
-its products. If your audio is confidential, do not use this extension on the
-free tier. This is a property of Google's service, not of this extension.
-
-## Permissions and why they are required
-
-| Permission | Purpose |
+| Dato | Dove va e quanto resta |
 |---|---|
-| `tabCapture` | Captures the audio of the tab you explicitly activate. This is the extension's core function. |
-| `offscreen` | Audio capture and playback require `AudioContext`, which service workers cannot use. |
-| `storage` | Saves your API key and preferences locally. |
-| `activeTab` | Restricts page access to the single tab you act on, instead of requesting access to all sites. |
-| `scripting` | Injects the subtitle overlay into that one tab, on demand. |
+| Chiavi API e preferenze | `chrome.storage.local`, nel profilo Chrome e accessibile ai contesti fidati dell’estensione. La chiave di ogni servizio viene inviata soltanto all’endpoint del rispettivo provider. Le chiavi non sono sincronizzate da questa estensione. |
+| Audio della scheda | Durante la traduzione va direttamente a Google Gemini Live oppure alle API OpenAI di trascrizione, secondo l’opzione scelta. Con OpenAI anche il testo passa alle API di traduzione e sintesi di OpenAI. |
+| Immagine ritardata | I fotogrammi del player accessibile sono messi in un buffer locale nella pagina. Non vengono salvati nell’archivio né inviati ai servizi. |
+| Audio tradotto | Riprodotto dal browser. Un breve storico in memoria consente il replay; viene liberato alla chiusura della sessione. |
+| Trascrizione | Titolo della scheda, data, servizio, lingua, testo originale e tradotto e riferimenti temporali vengono conservati nell’IndexedDB locale dell’estensione. Restano disponibili anche dopo lo stop e il riavvio del browser. |
+| Domande e risposte | Solo su richiesta: la domanda, un estratto temporale della trascrizione e parte della conversazione della pausa sono inviati al provider dell’assistente. Con il menu vocale il testo della risposta viene anche inviato al provider della voce. La conversazione della pausa non viene archiviata. |
 
-## Data retention and deletion
+**Gestione dei dati.** Dal pannello puoi esportare o eliminare una trascrizione terminata. Per rimuovere le chiavi svuota i campi nelle opzioni e salva. Disinstallando l’estensione elimini i suoi dati locali; gli eventuali `.txt` esportati rimangono nella destinazione scelta.
 
-Your API key and settings remain in your browser's local storage until you clear
-them or remove the extension. Uninstalling the extension deletes them. Audio and
-transcripts are never persisted, so there is nothing further to delete.
+**Permessi.** `activeTab`, `tabCapture` e `scripting` permettono di acquisire la scheda selezionata e collegarvi sottotitoli e controlli del player. `offscreen` serve all’elaborazione audio, `storage` alle impostazioni, `sidePanel` e `contextMenus` ai comandi di studio. Gli unici host API autorizzati sono `generativelanguage.googleapis.com` e `api.openai.com`.
 
-## Children
-
-This extension is not directed at children and collects no personal information
-from anyone.
-
-## Changes
-
-Any material change to this policy will be published at this address with an
-updated date.
-
-## Contact
-
-Questions about this policy: nplagon1@gmail.com
+Il trattamento da parte dei fornitori è regolato dai loro termini: [termini API Gemini](https://ai.google.dev/gemini-api/terms) e [dati delle API OpenAI](https://platform.openai.com/docs/guides/your-data).
