@@ -3,6 +3,13 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] — 2027-01-01
+
+- Renamed the extension to **A margine** and replaced the toolbar, panel and options artwork.
+- Added original-language study without a translation key: native pause and replay, a local rolling audio buffer for non-seekable live sources, and transcription only when asking the assistant a question.
+- Mark the displayed moment without pausing or configuring a provider. Edit and tag local notes, return to a seekable player or a recorded YouTube link, and export a video’s notebook as HTML.
+- Adapted selected timestamp and export features from Akshit Goel’s MIT-licensed YT Lecture Notes. Existing translation settings and transcripts carry over.
+
 ## [2.0.0] — 2027-01-01 (cityseventeen fork)
 
 - Choose Gemini Live or OpenAI for spoken translation. The optional study assistant has its own provider, model and API key.

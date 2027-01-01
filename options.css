@@ -50,16 +50,7 @@ header {
 }
 
 .logo {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #2563eb, #7c3aed);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 26px;
   flex: none;
-  box-shadow: 0 4px 14px rgba(59, 92, 235, 0.35);
 }
 
 h1 {

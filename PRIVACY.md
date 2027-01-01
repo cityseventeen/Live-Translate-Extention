@@ -1,19 +1,21 @@
-# Privacy — Live Translate (fork cityseventeen)
+# Privacy — A margine
 
 Aggiornamento: 1 gennaio 2027.
 
-Il fork non usa server intermedi, telemetria o codice remoto. La cattura parte con un clic esplicito sull’icona e riguarda una scheda alla volta.
+L’estensione non usa server intermedi, telemetria o codice remoto. Il comando **Segna qui** non avvia la cattura audio. La cattura parte soltanto avviando una sessione dall’icona o dal suo menu e riguarda una scheda alla volta.
 
 | Dato | Dove va e quanto resta |
 |---|---|
 | Chiavi API e preferenze | `chrome.storage.local`, nel profilo Chrome e accessibile ai contesti fidati dell’estensione. La chiave di ogni servizio viene inviata soltanto all’endpoint del rispettivo provider. Le chiavi non sono sincronizzate da questa estensione. |
 | Audio della scheda | Durante la traduzione va direttamente a Google Gemini Live oppure alle API OpenAI di trascrizione, secondo l’opzione scelta. Con OpenAI anche il testo passa alle API di traduzione e sintesi di OpenAI. |
+| Studio in lingua originale | Nessun invio continuo: mentre ascolti, un buffer circolare locale conserva al massimo 5, 15 o 30 secondi di audio, secondo l’opzione scelta. Il riascolto non usa la rete. Il buffer non viene scritto su disco; un salto nel player o il cambio di sorgente lo azzera e la fine della sessione lo libera. |
 | Immagine ritardata | I fotogrammi del player accessibile sono messi in un buffer locale nella pagina. Non vengono salvati nell’archivio né inviati ai servizi. |
 | Audio tradotto | Riprodotto dal browser. Un breve storico in memoria consente il replay; viene liberato alla chiusura della sessione. |
 | Trascrizione | Titolo della scheda, data, servizio, lingua, testo originale e tradotto e riferimenti temporali vengono conservati nell’IndexedDB locale dell’estensione. Restano disponibili anche dopo lo stop e il riavvio del browser. |
-| Domande e risposte | Solo su richiesta: la domanda, un estratto temporale della trascrizione e parte della conversazione della pausa sono inviati al provider dell’assistente. Con il menu vocale il testo della risposta viene anche inviato al provider della voce. La conversazione della pausa non viene archiviata. |
+| Appunti | Solo quando segni un passaggio: titolo, data, tempo, riferimenti al player e alla scheda, eventuali ID video/playlist YouTube, estratto disponibile, testo ed etichetta restano nell’IndexedDB locale. Gli appunti non vengono inviati all’assistente o a un server. L’estensione non archivia gli URL di accesso ai webinar. |
+| Domande e risposte | Solo su richiesta: in originale il breve estratto audio viene trascritto da Gemini o OpenAI con la chiave dell’assistente; durante il doppiaggio si usa invece la trascrizione già disponibile. Il provider dell’assistente riceve domanda, testo del passaggio e parte della conversazione. Con il menu vocale la risposta viene sintetizzata dal provider dell’assistente (in originale) o della voce (nel doppiaggio). La conversazione e la trascrizione su richiesta in originale non sono archiviate. |
 
-**Gestione dei dati.** Dal pannello puoi esportare o eliminare una trascrizione terminata. Per rimuovere le chiavi svuota i campi nelle opzioni e salva. Disinstallando l’estensione elimini i suoi dati locali; gli eventuali `.txt` esportati rimangono nella destinazione scelta.
+**Gestione dei dati.** Dal pannello puoi esportare o eliminare una trascrizione terminata e, separatamente, modificare, esportare o eliminare gli appunti. Un estratto salvato in un appunto resta anche se cancelli la trascrizione. Per rimuovere le chiavi svuota i campi nelle opzioni e salva. Disinstallando l’estensione elimini i suoi dati locali; gli eventuali `.txt` e `.html` esportati rimangono nella destinazione scelta.
 
 **Permessi.** `activeTab`, `tabCapture` e `scripting` permettono di acquisire la scheda selezionata e collegarvi sottotitoli e controlli del player. `offscreen` serve all’elaborazione audio, `storage` alle impostazioni, `sidePanel` e `contextMenus` ai comandi di studio. Gli unici host API autorizzati sono `generativelanguage.googleapis.com` e `api.openai.com`.
 

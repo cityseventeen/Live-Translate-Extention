@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Live Translate",
-  "version": "2.0.0",
+  "name": "A margine",
+  "version": "2.1.0",
   "minimum_chrome_version": "116",
-  "description": "Translate tab audio, delay the video, save timed transcripts and ask questions about the passage you paused.",
+  "description": "Studia video e dirette in lingua originale o doppiati: riascolta gli ultimi secondi, fai domande in pausa e prendi appunti.",
   "homepage_url": "https://github.com/cityseventeen/Live-Translate-Extention",
   "permissions": ["tabCapture", "offscreen", "storage", "activeTab", "scripting", "sidePanel", "contextMenus"],
   "host_permissions": ["https://api.openai.com/*", "https://generativelanguage.googleapis.com/*"],
@@ -12,8 +12,14 @@
     "type": "module"
   },
   "side_panel": { "default_path": "panel.html" },
+  "commands": {
+    "mark-moment": {
+      "suggested_key": { "default": "Alt+Shift+M" },
+      "description": "Segna il punto che stai guardando, senza mettere in pausa"
+    }
+  },
   "action": {
-    "default_title": "Start / stop translating this tab",
+    "default_title": "A margine — avvia o termina la sessione di studio",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

@@ -107,6 +107,7 @@ field('settings').addEventListener('submit', async event => {
   saveAssistantFields();
   try {
     await chrome.storage.local.set({
+      startMode: field('startMode').value,
       provider: field('provider').value, apiKey: apiKeyInput.value.trim(), openaiKey: field('openaiKey').value.trim(),
       targetLanguageCode: targetLanguageSelect.value, echoTargetLanguage: echoCheckbox.checked, bufferMode: bufferModeSelect.value,
       delaySeconds: Number(field('delaySeconds').value), replaySeconds: Number(field('replaySeconds').value),
@@ -119,7 +120,7 @@ field('settings').addEventListener('submit', async event => {
 });
 
 settings = await loadSettings();
-for (const id of ['provider', 'apiKey', 'openaiKey', 'bufferMode', 'delaySeconds', 'replaySeconds', 'assistantProvider']) {
+for (const id of ['startMode', 'provider', 'apiKey', 'openaiKey', 'bufferMode', 'delaySeconds', 'replaySeconds', 'assistantProvider']) {
   field(id).value = settings[id];
 }
 targetLanguageSelect.value = settings.targetLanguageCode;

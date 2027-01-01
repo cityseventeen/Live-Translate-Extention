@@ -1,5 +1,4 @@
-// Injected on demand (chrome.scripting) when translation starts. Guarded so
-// re-injection after navigation or a second start is a no-op.
+// Injected on demand for either marking a point or starting translation.
 (() => {
   if (window.__liveTranslateLoaded) return;
   window.__liveTranslateLoaded = true;
@@ -16,6 +15,107 @@
   let sessionId = null;
   let status = '';
   let paused = false;
+  let original = false;
+  let nativeReplay;
+  const playerKeys = new WeakMap();
+  let noteToast;
+  let noteTimer;
+
+  function playerKey(player) {
+    if (!player) return null;
+    const source = player.srcObject || player.currentSrc;
+    const page = player.ownerDocument.location.href;
+    let saved = playerKeys.get(player);
+    if (!saved || saved.source !== source || saved.page !== page) {
+      saved = { source, page, key: crypto.getRandomValues(new Uint32Array(4)).join('-') };
+      playerKeys.set(player, saved);
+    }
+    return saved.key;
+  }
+
+  function canSeek(player, time) {
+    if (!Number.isFinite(time) || time < 0 || !player) return false;
+    for (let i = 0; i < player.seekable.length; i++) {
+      if (time >= player.seekable.start(i) && time <= player.seekable.end(i)) return true;
+    }
+    return false;
+  }
+
+  function cancelNativeReplay() {
+    nativeReplay?.controller.abort();
+    nativeReplay = null;
+  }
+
+  async function nativeControl(action, seconds) {
+    const player = media?.player || LiveTranslateMedia.primaryPlayer();
+    if (!player) return { done: false };
+    const end = nativeReplay?.player === player ? nativeReplay.end : player.currentTime;
+    cancelNativeReplay();
+    if (action === 'toggle') {
+      if (player.paused) await player.play();
+      else player.pause();
+      return { done: true };
+    }
+    const start = Math.max(0, end - seconds);
+    if (action !== 'replay' || end <= start || !canSeek(player, start) || !canSeek(player, end)) return { done: false };
+    // A player can expose a seekable range but refuse play(). Leave its
+    // position (and the audio already buffered there) intact in that case.
+    const wasPaused = player.paused;
+    if (wasPaused) {
+      try { await player.play(); } catch { return { done: false }; }
+    }
+    const controller = new AbortController();
+    nativeReplay = { player, end, controller };
+    const options = { signal: controller.signal };
+    for (const type of ['pause', 'ended', 'emptied']) player.addEventListener(type, cancelNativeReplay, options);
+    player.addEventListener('seeking', () => {
+      if (Math.abs(player.currentTime - start) > 0.5) cancelNativeReplay();
+    }, options);
+    player.addEventListener('timeupdate', () => {
+      if (!player.seeking && player.currentTime >= end) {
+        cancelNativeReplay();
+        player.pause();
+      }
+    }, options);
+    try {
+      player.currentTime = start;
+      return { done: true };
+    } catch {
+      cancelNativeReplay();
+      if (wasPaused) player.pause();
+      return { done: false };
+    }
+  }
+
+  function studyPoint() {
+    const player = media?.player || LiveTranslateMedia.primaryPlayer();
+    const visible = player?.readyState >= 1 ? media?.snapshot().visible ?? player.currentTime : null;
+    // YouTube title selectors adapted from YT Lecture Notes (MIT, Akshit Goel).
+    const youtube = /^(?:(?:www|m|music)\.)?youtube\.com$|^(?:www\.)?youtube-nocookie\.com$|^youtu\.be$/.test(location.hostname);
+    if (youtube && document.querySelector('#movie_player.ad-showing')) {
+      return { error: 'È in corso una pubblicità. Segna il passaggio quando riprende il video.' };
+    }
+    const heading = youtube && document.querySelector('h1.ytd-video-primary-info-renderer yt-formatted-string, #title h1, h1.title');
+    const title = heading?.textContent?.trim() || (youtube ? document.title.replace(/ - YouTube$/, '') : document.title);
+    return {
+      title, href: youtube ? location.href : null, sessionId, epoch: media?.epoch,
+      visible: Number.isFinite(visible) ? visible : null, playerKey: playerKey(player),
+      seekable: canSeek(player, visible),
+      onDemand: Number.isFinite(player?.duration) && player.duration > 0 && !player.srcObject &&
+        !location.pathname.startsWith('/live/') && !document.querySelector('#movie_player.ytp-live, ytd-watch-flexy[is-live]'),
+    };
+  }
+
+  function showNoteToast(text) {
+    clearTimeout(noteTimer);
+    noteToast?.remove();
+    noteToast = document.createElement('div');
+    noteToast.id = '__a-margine-note';
+    noteToast.setAttribute('role', 'status');
+    noteToast.textContent = text;
+    (document.fullscreenElement || document.body || document.documentElement).append(noteToast);
+    noteTimer = setTimeout(() => noteToast.remove(), 2000);
+  }
 
   function ensureOverlay() {
     const root = document.fullscreenElement || document.body || document.documentElement;
@@ -82,27 +182,48 @@
     if (!sender || sender.id !== chrome.runtime.id) return;
     if (!message || typeof message.type !== 'string') return;
 
+    if (message.type === 'note-point') {
+      respond(studyPoint());
+      return;
+    }
+    if (message.type === 'native-control') {
+      nativeControl(message.action, message.seconds).then(respond, error => respond({ error: error.message }));
+      return true;
+    }
+    if (message.type === 'seek-note') {
+      const player = media?.player || LiveTranslateMedia.primaryPlayer();
+      const available = player && playerKey(player) === message.playerKey && canSeek(player, message.time);
+      if (available) { cancelNativeReplay(); player.currentTime = message.time; }
+      respond({ sought: !!available });
+      return;
+    }
+    if (message.type === 'note-saved') {
+      showNoteToast(message.text);
+      return;
+    }
     if (message.type === 'attach') {
       if (sessionId !== message.id) {
         media?.close();
         removeOverlay();
         sessionId = message.id;
+        original = message.mode === 'original';
         status = 'starting';
         media = new LiveTranslateMedia(message.delay, snapshot => {
           if (snapshot.paused !== paused && status === 'running') {
-            setStatus('on', snapshot.paused ? 'In pausa' : 'Traduzione attiva');
+            setStatus('on', snapshot.paused ? 'In pausa' : original ? 'Studio in originale' : 'Traduzione attiva');
           }
           paused = snapshot.paused;
           chrome.runtime.sendMessage({ target: 'offscreen', type: 'media', id: sessionId, media: snapshot }).catch(() => {});
         });
         paused = media.held;
-        setStatus('connecting', 'Connessione…');
+        setStatus('connecting', original ? 'Avvio dello studio…' : 'Connessione…');
       }
       respond(media.snapshot());
       return;
     }
     if (!sessionId || message.id !== sessionId) return;
     if (message.type === 'control') {
+      cancelNativeReplay();
       media.control(message.action).then(snapshot => respond({ media: snapshot }), error => respond({ error: error.message }));
       return true;
     }
@@ -114,13 +235,14 @@
       status = message.state;
       switch (message.state) {
         case 'running':
-          setStatus('on', paused ? 'In pausa' : 'Traduzione attiva');
+          setStatus('on', paused ? 'In pausa' : original ? 'Studio in originale' : 'Traduzione attiva');
           break;
         case 'reconnecting':
           setStatus('connecting', 'Riconnessione…');
           break;
         case 'error':
         case 'stopped':
+          cancelNativeReplay();
           media.close();
           sessionId = media = null;
           if (message.state === 'stopped') {

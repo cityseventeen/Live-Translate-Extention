@@ -1,12 +1,23 @@
-# Live Translate — doppiaggio e studio in pausa
+# <img src="icons/icon48.png" alt="" width="36" height="36"> A margine — studia video e dirette
 
-Fork di [LagonGit/Live-Translate-Extention](https://github.com/LagonGit/Live-Translate-Extention). Traduce l’audio di una scheda Chrome, può ritardare l’immagine per accompagnare il doppiaggio e conserva una trascrizione consultabile anche dopo la chiusura del video.
+Studia un video o un webinar **nella lingua originale o con il doppiaggio**. Puoi mettere in pausa, riascoltare e chiedere una spiegazione in entrambe le modalità. Premi **Alt+Shift+M** per segnare il punto senza fermare il video.
 
 ## Installazione
 
 1. In **Chrome 116 o successivo** apri `chrome://extensions`, abilita **Modalità sviluppatore** e scegli **Carica estensione non pacchettizzata**. Seleziona la cartella di questo repository, quella che contiene `manifest.json`.
-2. Fissa l’icona alla barra. Con **clic destro → Opzioni**, scegli il servizio vocale, inserisci la relativa chiave e seleziona la lingua di destinazione (italiano per una nuova installazione). Puoi conservare entrambe le chiavi e cambiare servizio.
-3. Per fare domande, seleziona anche il provider dell’assistente e inserisci la sua chiave separata. Salva le opzioni e clicca l’icona sulla scheda del video. Un altro clic chiude la sessione e restituisce l’audio al player. Le modifiche alle opzioni si applicano dalla sessione successiva.
+2. Fissa l’icona del taccuino alla barra. Su una nuova installazione il clic avvia **Studio in lingua originale**, senza chiavi. Un altro clic termina la sessione. Puoi scegliere la modalità anche dal menu dell’icona; se stai aggiornando un’installazione con doppiaggio già configurato, il clic conserva la scelta precedente.
+3. Per fare domande inserisci la **chiave dell’assistente** nelle Opzioni. Solo se vuoi il doppiaggio, configura anche il servizio vocale e la lingua di destinazione. Le opzioni si applicano dalla sessione successiva.
+
+## Se il video è già in italiano
+
+Su una diretta scegli **Studia in lingua originale** all’inizio dell’ascolto. Senti l’audio della scheda senza ritardi aggiunti al video. Da quel momento l’estensione conserva in memoria, a rotazione, gli ultimi **15 secondi** (5, 15 o 30 nelle opzioni). Non devi registrare a mano ogni passaggio.
+
+- **Pausa / Riprendi** controlla il player quando accessibile. In una riunione senza player controllabile ferma l’ascolto locale; la riunione continua.
+- **Riascolta** riavvolge il video quando il tratto è ancora disponibile e si ferma al punto da cui sei partito. Su una diretta senza riavvolgimento mette in pausa l’ascolto e riproduce **il suono originale già conservato**, anche più volte. All’inizio della sessione avrai solo i secondi ascoltati fin lì. Alla ripresa, una sorgente senza DVR può essere già più avanti.
+- **Chiedi** mette in pausa. Solo a quel punto l’assistente trascrive il breve estratto audio e risponde nella lingua impostata. Le domande successive nella stessa pausa riusano quel testo. Dal menu dell’icona puoi anche farti leggere la risposta con lo stesso provider dell’assistente. Non servono chiavi o servizi di traduzione.
+- Per i **soli appunti**, o per pausa e riascolto su un player già riavvolgibile, puoi usare direttamente il menu dell’icona senza avviare la cattura. Una diretta senza DVR non consente di recuperare l’audio precedente all’avvio dello studio.
+
+## Se vuoi il doppiaggio
 
 | Servizio vocale | Come funziona | Chiave |
 |---|---|---|
@@ -14,6 +25,13 @@ Fork di [LagonGit/Live-Translate-Extention](https://github.com/LagonGit/Live-Tra
 | OpenAI | Trascrive brevi segmenti con `gpt-4o-mini-transcribe`, traduce con `gpt-4o-mini` e legge con `gpt-4o-mini-tts`. | [OpenAI Platform](https://platform.openai.com/api-keys) con accesso alle tre API. |
 
 Per l’assistente puoi abbinare **OpenAI** o **Gemini** a ciascuno dei due servizi vocali. È possibile indicare un modello di chat diverso nelle opzioni. Disponibilità, quote e costi dipendono dagli account API; non è necessario inserire chiavi nel codice.
+
+## Il taccuino
+
+- **Segna qui** dal menu dell’icona, dal pannello o con **Alt+Shift+M** (personalizzabile in `chrome://extensions/shortcuts`). Se apri il pannello su una nuova scheda e Chrome non ha ancora concesso accesso al player, usa il menu o la scorciatoia sul video.
+- **Clic destro → Apri taccuino e trascrizioni**. Per ogni segno puoi scrivere una nota e scegliere *Da rivedere*, *Da approfondire* o *Da ricordare*. Con il doppiaggio si salva il tempo dell’immagine **visibile**, insieme all’ultimo estratto già trascritto nei 30 secondi precedenti, se disponibile.
+- **Torna al punto** usa il player originale se il tempo è ancora raggiungibile. Per un video YouTube registrato puoi riaprirlo al minuto segnato anche a scheda chiusa, mantenendo la playlist se presente. Le dirette senza riavvolgimento conservano l’appunto; non viene salvata una registrazione. Con solo audio e nessun player accessibile serve una sessione di studio attiva: il tempo è etichettato **Sessione**.
+- **Esporta appunti HTML** raccoglie gli appunti del video in ordine di tempo, con testo, estratti e link YouTube disponibili. L’archivio delle trascrizioni resta separato: eliminare una trascrizione non cancella gli appunti che hai scelto di conservare.
 
 ## Allineare video e voce
 
@@ -23,14 +41,14 @@ Questo sistema funziona anche con video HTML in diretta senza riavvolgimento: no
 
 Il pannello indica il ritardo effettivo. Video protetti, Picture-in-Picture, fullscreen nativo del singolo elemento video e iframe non accessibili possono consentire soltanto il doppiaggio in diretta. Senza un player controllabile, **Pausa** ferma la traduzione; la sorgente live può continuare. L’audio della scheda include eventuali altre sorgenti che suonano contemporaneamente.
 
-## Durante la visione
+## Durante il doppiaggio
 
 | Azione | Come usarla |
 |---|---|
 | **Pausa / Riprendi** | Usa il player, il pannello o il menu dell’icona. Il doppiaggio si ferma anche a metà frase. Riprendendo, si interrompono riascolto e lettura della risposta. Un salto nella timeline scarta il parlato in coda della vecchia posizione. |
 | **Riascolta** | Il pulsante mette in pausa e riproduce gli ultimi **15 s di voce già ascoltata**; puoi scegliere 5 o 30 s. Non fa arretrare il video e non richiede una nuova chiamata API. |
-| **Chiedi nel pannello** | Clic destro sull’icona → **Apri pannello e trascrizioni**. Scrivi una domanda, oppure scegli **Non ho capito** / **Approfondisci**. Leggi qui la risposta. |
-| **Chiedi senza pannello** | Scegli **Non ho capito** o **Approfondisci** direttamente nel menu dell’icona. La risposta viene letta dal servizio vocale configurato. |
+| **Chiedi nel pannello** | Clic destro sull’icona → **Apri taccuino e trascrizioni**. Scrivi una domanda, oppure scegli **Non ho capito** / **Approfondisci**. Leggi qui la risposta. |
+| **Chiedi senza pannello** | Dal menu dell’icona apri **Doppiaggio e domande vocali** e scegli **Non ho capito** o **Approfondisci**. La risposta viene letta dal servizio vocale configurato. |
 | **Ritrova un passaggio** | Nel pannello seleziona una sessione salvata: originale e traduzione hanno l’orario del video, o quello relativo alla sessione se il player è inaccessibile. Puoi esportare tutto in `.txt` o eliminare una sessione terminata. |
 
 La prima domanda usa l’ultimo minuto **fino all’immagine in pausa**. Le domande successive nella stessa pausa ampliano la finestra a 2, 4, 8 e al massimo 15 minuti, con un limite sul testo inviato. Il contesto esclude le altre sessioni e i passaggi precedenti a un salto di posizione. I tempi sono stime dell’inizio di ogni passaggio; Gemini Live non restituisce timecode parola per parola.
@@ -39,4 +57,8 @@ La prima domanda usa l’ultimo minuto **fino all’immagine in pausa**. Le doma
 
 Le chiavi e l’archivio restano nel profilo Chrome. Solo i servizi scelti ricevono i dati necessari alla traduzione, alla domanda o alla sintesi. Gli spezzoni per il replay restano in memoria. Dettagli: [PRIVACY.md](PRIVACY.md).
 
-Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. Per creare lo ZIP: `./build.sh`. Licenza [MIT](LICENSE); progetto originale di Long Lagon.
+Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.1.0.zip`. Se aggiorni un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e trascrizioni.
+
+### Origine del codice
+
+Il doppiaggio deriva da [Live Translate di Long Lagon](https://github.com/LagonGit/Live-Translate-Extention), [licenza MIT](LICENSE). Per il taccuino abbiamo adattato la lettura dei metadati YouTube, i link temporali e l’export HTML da [YT Lecture Notes di Akshit Goel](https://github.com/aclox/YouTube-Notes/tree/ce8132404193292cae5c522e12120762605b0e49), [licenza MIT inclusa](LICENSE-YouTube-Notes.txt). È un progetto distinto dal tutor *Study Notes for YouTube*. Abbiamo tenuto il nostro pannello e archivio: in questo modo la stessa nota funziona con un video doppiato o un webinar, senza importare Quill, un secondo gestore di playlist o permessi permanenti su YouTube.

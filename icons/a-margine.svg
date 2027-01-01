@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>A margine</title>
+  <rect x="2" y="2" width="124" height="124" rx="28" fill="#164e52"/>
+  <path d="M37 22h62a6 6 0 0 1 6 6v73a5 5 0 0 1-5 5H37a15 15 0 0 1-15-15V37a15 15 0 0 1 15-15Z" fill="#fff3d5"/>
+  <path d="M35 22h5v84h-5a15 15 0 0 1-13-15V37a15 15 0 0 1 13-15Z" fill="#91d3bd"/>
+  <path d="M76 22h17v32l-8.5-6L76 54Z" fill="#df653f"/>
+  <path d="M53 51v34l28-17Z" fill="#164e52"/>
+</svg>

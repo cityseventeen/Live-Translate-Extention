@@ -1,6 +1,40 @@
 export const INPUT_RATE = 16000;
 export const VOICE_RATE = 24000;
 
+// Keep wall-clock audio, including silence, without retaining the whole session.
+export class RecentAudio {
+  constructor(seconds) {
+    this.samples = new Int16Array(seconds * INPUT_RATE);
+    this.clear();
+  }
+
+  clear() {
+    this.samples.fill(0);
+    this.next = 0;
+    this.length = 0;
+  }
+
+  push(pcm) {
+    const capacity = this.samples.length;
+    const tail = pcm.subarray(Math.max(0, pcm.length - capacity));
+    const first = Math.min(tail.length, capacity - this.next);
+    this.samples.set(tail.subarray(0, first), this.next);
+    this.samples.set(tail.subarray(first), 0);
+    this.next = (this.next + tail.length) % capacity;
+    this.length = Math.min(this.length + tail.length, capacity);
+  }
+
+  snapshot() {
+    const result = new Int16Array(this.length);
+    const capacity = this.samples.length;
+    const start = (this.next - this.length + capacity) % capacity;
+    const first = Math.min(this.length, capacity - start);
+    result.set(this.samples.subarray(start, start + first));
+    result.set(this.samples.subarray(0, this.length - first), first);
+    return result;
+  }
+}
+
 // The worklet's native sample rate depends on the capture device. Providers
 // receive 100 ms packets of mono PCM16, regardless of the browser's block size.
 export class InputPackets {
@@ -198,6 +232,13 @@ export class VoicePlayback {
       play(this.auxiliary, this.auxNodes, buffer, next, rate, offset, duration);
       next += duration / rate;
     }
+  }
+
+  replayOriginal(pcm) {
+    if (!pcm.length) throw new Error('Non hai ancora ascoltato audio in questa sessione.');
+    const buffer = voiceBuffer(this.auxiliary, new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength), INPUT_RATE);
+    this.stopAux();
+    play(this.auxiliary, this.auxNodes, buffer, this.auxiliary.currentTime);
   }
 
   speakAndWait(bytes, rate, signal) {

@@ -1,5 +1,6 @@
 // Keep the 1.x key names so that existing installations retain their settings.
 export const defaults = {
+  startMode: 'original',
   provider: 'gemini',
   apiKey: '',
   openaiKey: '',
@@ -14,7 +15,10 @@ export const defaults = {
 };
 
 export async function loadSettings() {
-  const settings = await chrome.storage.local.get({ ...defaults, targetLanguageCode: '' });
+  const settings = await chrome.storage.local.get({ ...defaults, startMode: '', targetLanguageCode: '' });
+  if (!['original', 'translation'].includes(settings.startMode)) {
+    settings.startMode = translationKey(settings) ? 'translation' : 'original';
+  }
   if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/i.test(settings.targetLanguageCode)) {
     // An old Google-only configuration without a saved language used Vietnamese.
     settings.targetLanguageCode = settings.apiKey ? 'vi' : defaults.targetLanguageCode;

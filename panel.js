@@ -1,4 +1,6 @@
 import { listSessions, readCues, deleteSession, cueText } from './transcripts.js';
+import { initNotebook } from './notebook-panel.js';
+import { downloadFile } from './study-notes.js';
 
 const field = id => document.getElementById(id);
 let active = {};
@@ -16,16 +18,25 @@ async function background(message) {
   return reply.value;
 }
 
+initNotebook(background);
+
 function renderState(state = {}) {
+  // An answer can reach the panel before the worker relays the command's reply.
+  if (state.id && active.id === state.id && state.revision < active.revision) return;
   active = state;
-  const status = state.paused ? 'In pausa' : state.status === 'running' ? 'In traduzione' : 'Connessione…';
-  field('status').textContent = state.id ? `${status} · ${state.title}` : 'Clicca l’icona dell’estensione sulla scheda da tradurre.';
-  field('sync').textContent = !state.id ? '' : state.delay ? `Immagine ritardata di ${state.delay} s.` :
+  const original = state.mode === 'original';
+  const status = state.paused ? 'In pausa' : state.status !== 'running' ? 'Avvio…' : original ? 'Studio in originale' : 'In traduzione';
+  field('status').textContent = state.id ? `${status} · ${state.title}` : 'Per le domande e il riascolto di una diretta: clic destro sull’icona → Studia in lingua originale.';
+  field('sync').textContent = !state.id ? 'Pausa e riascolto dal player sono disponibili se la scheda consente il controllo.' :
+    original ? `Audio originale · ultimi ${state.replaySeconds} s in memoria. ${state.hasMedia ? '' : 'Pausa ferma solo l’ascolto; la diretta può proseguire.'}` :
+    state.delay ? `Immagine ritardata di ${state.delay} s.` :
     !state.hasMedia ? 'Solo audio. I tempi sono relativi alla sessione; Pausa ferma la traduzione.' :
     state.requestedDelay ? 'Ritardo immagine non disponibile per questo player. Doppiaggio in diretta.' : 'Video originale, senza ritardo.';
-  field('toggle').textContent = state.paused ? 'Riprendi' : 'Pausa';
-  field('replay').textContent = `Riascolta ${state.replaySeconds || 15} s`;
-  field('toggle').disabled = field('replay').disabled = !state.id;
+  field('toggle').textContent = !state.id ? 'Pausa / Riprendi' : state.paused ? 'Riprendi' : 'Pausa';
+  field('replay').textContent = state.id ? `Riascolta ${state.replaySeconds} s` : 'Riascolta';
+  field('toggle').disabled = field('replay').disabled = false;
+  field('ask-hint').textContent = original ? `La domanda mette in pausa l’ascolto. L’assistente trascrive su richiesta gli ultimi ${state.replaySeconds} s di audio originale disponibili.` :
+    state.id ? 'La domanda mette in pausa il player. La prima usa l’ultimo minuto visibile; le successive ampliano il contesto.' : 'Puoi chiedere spiegazioni anche nella lingua del video: serve soltanto la chiave dell’assistente.';
   field('submit').disabled = !state.id || state.busy;
   for (const btn of document.querySelectorAll('.quick')) btn.disabled = field('submit').disabled;
   field('notice').textContent = state.notice || (state.busy ? 'L’assistente sta rispondendo…' : '');
@@ -40,7 +51,7 @@ function renderState(state = {}) {
       const answer = document.createElement('p');
       answer.textContent = turn.answer;
       const context = document.createElement('small');
-      context.textContent = `Contesto richiesto: ultimi ${turn.seconds / 60} min`;
+      context.textContent = original ? `Audio originale: ${Math.round(turn.seconds)} s` : `Contesto richiesto: ultimi ${turn.seconds / 60} min`;
       article.append(question, answer, context);
       return article;
     }));
@@ -88,7 +99,8 @@ async function refreshSessions(preferActive = false) {
 async function control(action, question) {
   field('notice').textContent = '';
   try {
-    const state = await background({ type: 'control', id: active.id, action, question });
+    const tabId = active.tabId ?? (await chrome.tabs.query({ currentWindow: true, active: true }))[0]?.id;
+    const state = await background({ type: 'control', id: active.id, tabId, action, question });
     renderState(state);
     if (action === 'ask') field('question').value = '';
   } catch (error) { errorMessage(error); }
@@ -105,12 +117,7 @@ field('export').onclick = async () => {
   try {
     const id = selected;
     const saved = await readCues(id);
-    const blob = new Blob([saved.map(cueText).join('\n\n')], { type: 'text/plain;charset=utf-8' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `trascrizione-${id}.txt`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    downloadFile(saved.map(cueText).join('\n\n'), 'text/plain;charset=utf-8', `trascrizione-${id}.txt`);
   } catch (error) { errorMessage(error); }
 };
 field('delete').onclick = async () => {

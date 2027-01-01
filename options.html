@@ -3,14 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Opzioni — Live Translate</title>
+  <title>Opzioni — A margine</title>
+  <link rel="icon" href="icons/icon32.png">
   <link rel="stylesheet" href="options.css">
 </head>
 <body><main>
-  <header><div class="logo" aria-hidden="true">🎧</div><div>
-    <h1>Live Translate</h1><p class="subtitle">Doppiaggio e studio di un video o di una diretta</p>
+  <header><img class="logo" src="icons/icon128.png" alt="" width="52" height="52"><div>
+    <h1>A margine</h1><p class="subtitle">Studia video e dirette</p>
   </div></header>
   <form id="settings">
+    <div class="card">
+      <label for="startMode">Cosa avvia il clic sull’icona?</label>
+      <select id="startMode"><option value="original">Studio in lingua originale</option><option value="translation">Doppiaggio</option></select>
+      <p class="hint">In originale ascolti il suono della scheda. Il riascolto funziona anche senza chiavi; soltanto le domande richiedono la chiave dell’assistente.</p>
+    </div>
     <div class="card">
       <h2>Traduzione vocale</h2>
       <section>
@@ -56,11 +62,11 @@
       </section>
       <section><label for="assistantModel">Modello di testo (facoltativo)</label>
         <input id="assistantModel" type="text" maxlength="100" spellcheck="false">
-        <p class="hint">Solo quando fai una domanda, l’assistente riceve il passaggio trascritto. Il menu sull’icona legge la risposta con il servizio scelto per la traduzione vocale. Si applicano le tariffe dei tuoi account.</p>
+        <p class="hint">In originale, solo quando fai una domanda l’assistente riceve l’audio recente per trascriverlo e rispondere. Con il doppiaggio riceve un estratto della trascrizione. Le domande dal menu dell’icona leggono anche la risposta. Si applicano le tariffe dei servizi utilizzati.</p>
       </section>
       <div class="actions"><button class="btn-primary">Salva opzioni</button><span id="savedNote" role="status"></span></div>
     </div>
   </form>
-  <footer><p>Clic sull’icona per avviare o fermare. Clic destro per il pannello, il riascolto o una domanda vocale. Le trascrizioni rimangono nell’archivio locale del pannello.</p></footer>
+  <footer><p>Un altro clic sull’icona termina la sessione. Dal menu dell’icona puoi scegliere l’altra modalità oppure «Segna qui» per prendere appunti anche senza acquisire audio.</p></footer>
 </main><script type="module" src="options.js"></script></body>
 </html>

@@ -3,20 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Live Translate — Studio</title>
+  <title>A margine — Studio</title>
+  <link rel="icon" href="icons/icon32.png">
   <link rel="stylesheet" href="options.css">
   <link rel="stylesheet" href="panel.css">
 </head>
 <body><main>
-  <header><h1>Live Translate</h1><button id="options">Opzioni</button></header>
+  <header><img class="logo" src="icons/icon48.png" alt="" width="32" height="32"><h1>A margine</h1><button id="options">Opzioni</button></header>
   <section class="card" aria-labelledby="player">
     <h2 id="player">Sessione attiva</h2>
     <p id="status">Caricamento…</p><p id="sync" class="hint"></p>
     <div class="buttons"><button id="toggle" disabled>Pausa</button><button id="replay" disabled>Riascolta 15 s</button></div>
   </section>
+  <section class="card" aria-labelledby="notebook">
+    <h2 id="notebook">Taccuino</h2>
+    <button id="mark" type="button">Segna qui</button>
+    <p class="hint">Salva il punto che stai guardando. Puoi aggiungere il testo dopo, anche senza doppiaggio.</p>
+    <p id="note-status" role="status"></p>
+    <label for="note-source">Appunti per video o diretta</label>
+    <select id="note-source"></select>
+    <button id="export-notes" type="button" disabled>Esporta appunti HTML</button>
+    <ol id="notes"></ol>
+    <form id="note-editor" hidden>
+      <label for="note-body" id="note-label">Modifica appunto</label>
+      <textarea id="note-body" rows="3" maxlength="4000"></textarea>
+      <label for="note-tag">Etichetta</label><select id="note-tag"></select>
+      <div class="buttons"><button>Salva modifiche</button><button id="cancel-note" type="button">Annulla</button></div>
+    </form>
+  </section>
   <section class="card" aria-labelledby="study">
     <h2 id="study">Domande sul passaggio</h2>
-    <p class="hint">La domanda mette in pausa il player. La prima usa l’ultimo minuto visibile; le successive includono progressivamente più contesto.</p>
+    <p id="ask-hint" class="hint"></p>
     <form id="ask"><label for="question">La tua domanda</label>
       <textarea id="question" rows="2" maxlength="4000" placeholder="Cosa intendeva dire?" required></textarea>
       <div class="buttons"><button id="submit" disabled>Chiedi</button>

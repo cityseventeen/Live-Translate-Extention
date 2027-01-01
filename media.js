@@ -112,18 +112,23 @@
 
     inspect() {
       this.lastInspect = performance.now();
+      const best = MediaController.primaryPlayer(this.player, this.pauseLocked);
+      if (best !== this.player) this.attach(best);
+      this.updatePicture();
+      this.picture?.geometry();
+    }
+
+    static primaryPlayer(previous, pauseLocked = false) {
       const players = candidates(document, []);
-      let best = players.includes(this.player) ? this.player : null;
+      let best = players.includes(previous) ? previous : null;
       // A background player/ad starting while the viewer is studying must not
       // silently switch the source and restart the dubbing.
-      if (!best || !this.pauseLocked) {
+      if (!best || !pauseLocked) {
         for (const player of players) {
           if (!best || score(player) > score(best)) best = player;
         }
       }
-      if (best !== this.player) this.attach(best);
-      this.updatePicture();
-      this.picture?.geometry();
+      return best;
     }
 
     attach(player) {

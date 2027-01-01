@@ -97,3 +97,17 @@
 #__live-translate-overlay .lt-input:empty {
   display: none;
 }
+
+#__a-margine-note {
+  all: initial;
+  position: fixed;
+  right: 16px;
+  top: 16px;
+  z-index: 2147483647;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: #164e52;
+  color: #fff3d5;
+  font: 600 14px/1.5 system-ui, sans-serif;
+  pointer-events: none;
+}

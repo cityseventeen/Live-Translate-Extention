@@ -5,14 +5,22 @@ let database;
 function openDatabase() {
   if (!database) {
     database = new Promise((resolve, reject) => {
-      const request = indexedDB.open('live-translate-history', 1);
-      request.onupgradeneeded = () => {
+      // The database name is also the upgrade path for Live Translate 2.0.
+      const request = indexedDB.open('live-translate-history', 2);
+      request.onupgradeneeded = ({ oldVersion }) => {
         const db = request.result;
-        db.createObjectStore('sessions', { keyPath: 'id' });
-        const cues = db.createObjectStore('cues', { keyPath: ['sessionId', 'index'] });
-        cues.createIndex('position', ['sessionId', 'epoch', 'time']);
+        if (oldVersion < 1) {
+          db.createObjectStore('sessions', { keyPath: 'id' });
+          const cues = db.createObjectStore('cues', { keyPath: ['sessionId', 'index'] });
+          cues.createIndex('position', ['sessionId', 'epoch', 'time']);
+        }
+        db.createObjectStore('notes', { keyPath: 'id' });
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => { db.close(); database = null; };
+        resolve(db);
+      };
       request.onerror = () => reject(request.error);
     }).catch(error => {
       database = null;
@@ -62,6 +70,35 @@ export function deleteSession(id) {
     tx.objectStore('cues').delete(sessionRange(id));
     tx.objectStore('sessions').delete(id);
   });
+}
+
+export function addNote(note) {
+  return run('notes', 'readwrite', tx => tx.objectStore('notes').add(note));
+}
+
+export function getNote(id) {
+  return run('notes', 'readonly', tx => tx.objectStore('notes').get(id));
+}
+
+export async function listNotes() {
+  const notes = await run('notes', 'readonly', tx => tx.objectStore('notes').getAll());
+  return notes.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export async function editNote(id, text, tag) {
+  const found = await run('notes', 'readwrite', tx => {
+    const store = tx.objectStore('notes');
+    const read = store.get(id);
+    // Read and update in one transaction: a stale editor cannot recreate a
+    // note deleted in another window or overwrite its captured time/context.
+    read.onsuccess = () => { if (read.result) store.put({ ...read.result, text, tag }); };
+    return read;
+  });
+  if (!found) throw new Error('Questo appunto è stato eliminato.');
+}
+
+export function deleteNote(id) {
+  return run('notes', 'readwrite', tx => tx.objectStore('notes').delete(id));
 }
 
 export function cueText(cue) {
