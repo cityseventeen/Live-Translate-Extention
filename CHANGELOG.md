@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.7.0] — 2027-01-01
+
+- Choose the service for Jev suggestions independently: TypeSafe, fal.ai (including `openrouter/router/decisions` with `typesafe/jev-1.13`) or OpenRouter Decisions. Existing direct TypeSafe settings are retained.
+- Jev's **Tutte le fonti** option searches the entire saved study archive, including future entries. Turning it off restores the previous manual selection.
+- Saved answers, reflections, transcripts/translations and findings/citations are also selectable by session. Matching stays local; only the passage and up to three relevant excerpts are submitted to Jev.
+
 ## [2.6.0] — 2027-01-01
 
 - Paste a fal.ai model page, API link or endpoint ID separately for study answers and transcription. Options reads the public schema, shows any inner model choice and checks compatibility before applying the endpoint to the running session.

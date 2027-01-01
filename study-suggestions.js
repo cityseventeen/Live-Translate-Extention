@@ -2,6 +2,7 @@ import { chooseStudySource, transcribeStudy } from './providers.js';
 import { readSuggestionSources, readContext, resolveQuestion, saveQuestion } from './transcripts.js';
 import { studyCandidates, shortlist } from './study-sources.js';
 import { INPUT_RATE } from './audio.js';
+import { serviceNames } from './service-settings.js';
 
 const INTERVAL = 15;
 
@@ -34,7 +35,7 @@ export class StudySuggestions {
   state() {
     const { settings, original } = this.session;
     if (!settings.jevEnabled) return null;
-    const message = !settings.jevKey ? 'Seleziona una chiave Jev nelle Opzioni.' :
+    const message = !settings.jevKey ? `Seleziona una chiave ${serviceNames[settings.jevProvider || 'jev']} per i suggerimenti nelle Opzioni.` :
       original && !settings.asrKey ? 'Seleziona una chiave per trascrivere l’audio originale nelle Opzioni.' :
       !settings.jevSources.length ? 'Scegli almeno una fonte di studio nelle Opzioni.' :
       this.error || this.message || 'Cerco collegamenti con le fonti che hai scelto.';
@@ -77,40 +78,49 @@ export class StudySuggestions {
 
   async match(passages, signal) {
     const s = this.session;
-    const { jevSources, jevKey, jevModel } = s.settings;
-    const sources = await readSuggestionSources(jevSources, s.id);
+    const settings = s.settings;
+    const through = this.visible;
+    let audio;
+    if (passages) {
+      passages = passages.filter(p => p.start >= this.since && p.end > this.since);
+    } else if (s.original) {
+      audio = s.original.passage(through, INTERVAL * 2, this.sample, this.since);
+      if (!audio) return;
+      this.sample = audio.to;
+      if (!audio.voiced || audio.pcm.length < INPUT_RATE / 4) return;
+    } else {
+      const cues = await readContext(s.id, s.media.epoch, through, INTERVAL * 2 * (s.media.rate || 1));
+      passages = cues.filter(cue => cue.time >= this.since && (cue.endTime ?? cue.time) <= through && cue.input)
+        .map(cue => ({ text: cue.input, start: cue.time, end: cue.endTime ?? cue.time }));
+    }
+    const start = audio?.start ?? passages?.[0]?.start;
+    if (signal.aborted || start == null) return;
+    const sources = await readSuggestionSources(settings.jevSources, s.id);
     if (signal.aborted) return;
-    const rows = studyCandidates(sources, s.id, passages?.[0]?.start ?? this.visible, this.seen);
-    if (!rows.length) {
+    const rows = studyCandidates(sources, s.id, Math.min(start, through), this.seen);
+    // Peek before sending audio. Rank the same iterator without materializing
+    // all of the archive's excerpts a second time.
+    const first = rows.next();
+    if (first.done) {
       this.message = 'Nessuna domanda o estratto precedente da riprendere nelle fonti scelte.';
       this.since = s.media.position ?? this.now;
       this.sample = s.original?.total || 0;
       return;
     }
     this.message = '';
-    const through = this.visible;
-    if (passages) {
-      passages = passages.filter(p => p.start >= this.since && p.end > this.since);
-    } else if (s.original) {
-      const audio = s.original.passage(through, INTERVAL * 2, this.sample, this.since);
-      if (!audio) return;
-      this.sample = audio.to;
-      if (!audio.voiced || audio.pcm.length < INPUT_RATE / 4) return;
-      const text = await transcribeStudy(s.settings, [audio.pcm], signal);
-      passages = [{ text, start: audio.start, end: audio.end }];
-    } else {
-      const cues = await readContext(s.id, s.media.epoch, through, INTERVAL * 2 * (s.media.rate || 1));
-      passages = cues.filter(cue => cue.time >= this.since && (cue.endTime ?? cue.time) <= through && cue.input)
-        .map(cue => ({ text: cue.input, start: cue.time, end: cue.endTime ?? cue.time }));
+    if (audio) {
+      const text = await transcribeStudy(settings, [audio.pcm], signal);
+      if (signal.aborted) return;
+      passages = [{ text, start, end: audio.end }];
     }
-    if (signal.aborted || !passages.length) return;
     const end = Math.max(...passages.map(p => p.end));
     const excerpt = passages.map(p => p.text).join('\n').trim().slice(-3000);
     this.since = end;
     if (!excerpt) return;
-    const candidates = shortlist(rows.filter(row => row.sessionId !== s.id || row.time < passages[0].start), excerpt);
+    function* candidatesFromStart() { yield first.value; yield* rows; }
+    const candidates = shortlist(candidatesFromStart(), excerpt);
     if (!candidates.length) return;
-    const index = await chooseStudySource(jevKey, excerpt, candidates.map(row => row.excerpt), signal, jevModel);
+    const index = await chooseStudySource(settings, excerpt, candidates.map(row => row.excerpt), signal);
     if (signal.aborted || index < 0) return;
     const source = candidates[index];
     this.pending = { id: crypto.randomUUID(), source, text: excerpt, time: end, epoch: s.media.epoch,

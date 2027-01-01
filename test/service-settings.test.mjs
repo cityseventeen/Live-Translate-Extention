@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editServices, putProfile, removeProfile, selectedProfile, serviceConfig, sessionServices } from '../service-settings.js';
+import { editServices, modelSlot, putProfile, removeProfile, selectedProfile, serviceConfig, sessionServices } from '../service-settings.js';
 import { chooseStudySource, generateText, listTaskModels, transcribe } from '../providers.js';
 
 test('legacy voice/assistant assignments survive migration, including a shared key and old model IDs', () => {
@@ -120,7 +120,7 @@ test('Jev uses the selected System One model, accepts no-match/uncertainty and r
     return Response.json({ answers: { match: answer } });
   });
   assert.deepEqual(await listTaskModels('jev', 'jev', 'jev-key'), [{ id: 'jev-pinned' }]);
-  const match = () => chooseStudySource('jev-key', 'Un passaggio', ['Perché?'], undefined, 'jev-pinned');
+  const match = () => chooseStudySource({ jevProvider: 'jev', jevKey: 'jev-key', jevModel: 'jev-pinned' }, 'Un passaggio', ['Perché?']);
   assert.equal(await match(), 0);
   answer.choice = 'none';
   assert.equal(await match(), -1);
@@ -128,4 +128,93 @@ test('Jev uses the selected System One model, accepts no-match/uncertainty and r
   assert.equal(await match(), -1);
   answer = {};
   await assert.rejects(match(), /illeggibile/);
+});
+
+test('a 2.6 Jev assignment stays on TypeSafe; switching suggestion services keeps each task’s key, endpoint and model', () => {
+  const old = {
+    keys: ['fal-text', 'fal-audio', 'fal-judge', 'direct', 'router'].map(id => ({
+      id, name: id, key: `key:${id}`, provider: id.startsWith('fal-') ? 'fal' : id === 'direct' ? 'jev' : 'openrouter',
+    })),
+    selections: { voice: {}, assistant: { fal: 'fal-text' }, asr: { fal: 'fal-audio' }, jev: { jev: 'direct' } },
+    voiceProvider: 'gemini', assistantProvider: 'fal', asrProvider: 'fal', voiceModels: {}, assistantModels: { fal: 'saved-chat' },
+    asrModels: { fal: 'fal-ai/wizper' }, jevEnabled: true, jevModel: 'jev-pinned', jevSources: ['notebook:mio'],
+  };
+  const config = serviceConfig({ services: old });
+  const active = () => sessionServices(config, 'original');
+  assert.deepEqual([active().jevProvider, active().jevKey, active().jevModel, active().jevSources], ['jev', 'key:direct', 'jev-pinned', ['notebook:mio']]);
+  config.jevProvider = 'fal';
+  config.selections.jev.fal = 'fal-judge';
+  assert.equal(active().jevModel, 'typesafe/jev-1.13');
+  config.jevModels[modelSlot('fal', active().falJev.id)] = 'typesafe/another-version';
+  let s = active();
+  assert.deepEqual([s.falAssistant.id, s.falAsr.id, s.falJev.id], ['openrouter/router', 'fal-ai/wizper', 'openrouter/router/decisions']);
+  assert.deepEqual([s.assistantKey, s.asrKey, s.jevKey], ['key:fal-text', 'key:fal-audio', 'key:fal-judge']);
+  assert.deepEqual([s.assistantModel, s.jevModel], ['saved-chat', 'typesafe/another-version']);
+  config.jevProvider = 'openrouter';
+  s = active();
+  assert.deepEqual([s.jevKey, s.jevModel, s.falJev], ['key:router', 'typesafe/jev-1.13', null]);
+  config.jevProvider = 'jev';
+  assert.equal(active().jevModel, 'jev-pinned');
+  config.jevProvider = 'fal';
+  removeProfile(config, 'fal-judge');
+  assert.equal(active().jevKey, '');
+  config.selections.jev.fal = 'direct';
+  assert.equal(active().jevKey, '');
+  assert.deepEqual(serviceConfig({ services: structuredClone(config) }), config);
+});
+
+test('fal and direct OpenRouter Decisions use only the selected host and key, with a bounded typed choice and no chat fallback', async t => {
+  const fal = { jevProvider: 'fal', jevKey: 'fal-judge', falJev: 'https://fal.ai/models/openrouter/router/decisions' };
+  const router = { jevProvider: 'openrouter', jevKey: 'router-judge', jevModel: 'typesafe/jev-pinned' };
+  const auth = ['Key fal-judge', 'Bearer router-judge'];
+  const urls = ['https://fal.run/openrouter/router/decisions', 'https://openrouter.ai/api/v1/decisions'];
+  const sent = [];
+  let answer = { type: 'choice', choice: 'q1', probabilities: { q1: 0.7 } };
+  let status = 200;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    sent.push(url);
+    const i = urls.indexOf(url);
+    assert.notEqual(i, -1);
+    assert.equal(init.method, 'POST');
+    assert.equal(init.headers.Authorization, auth[i]);
+    const body = JSON.parse(init.body);
+    assert.equal(body.model, i === 0 ? 'typesafe/jev-1.13' : 'typesafe/jev-pinned');
+    assert.deepEqual(Object.keys(body).sort(), ['model', 'questions', 'state']);
+    assert.deepEqual(body.state, { passage: 'P'.repeat(3000) });
+    assert.equal(body.questions.match.type, 'choice');
+    const { none, ...criteria } = body.questions.match.criteria;
+    assert.ok(none);
+    assert.deepEqual(criteria, { q0: 'A'.repeat(600), q1: 'B', q2: 'C' });
+    return Response.json({ answers: { match: answer } }, { status });
+  });
+  const match = (config, signal) => chooseStudySource(config, 'prefix' + 'P'.repeat(3000), ['A'.repeat(700), 'B', 'C', 'D'], signal);
+  assert.equal(await match(fal), 1);
+  assert.equal(await match(router), 1);
+  answer = { type: 'choice', choice: 'q1', confidence: 0.69, probabilities: { q1: 0.69 } };
+  assert.equal(await match(fal), -1);
+  answer = { type: 'choice', choice: 'q0' }; // Decisions allows missing scores
+  assert.equal(await match(router), -1);
+  answer = { type: 'choice', choice: 'none' };
+  assert.equal(await match(fal), -1);
+  status = 401;
+  await assert.rejects(match(fal), /fal.ai.*401/);
+  await assert.rejects(match({ ...fal, jevKey: '' }), /chiave/);
+  await assert.rejects(match({ ...fal, jevProvider: 'unknown' }), /supportato/);
+  await assert.rejects(match(fal, AbortSignal.abort()), { name: 'AbortError' });
+  assert.deepEqual(sent, [urls[0], urls[1], urls[0], urls[1], urls[0], urls[0]]);
+});
+
+test('the fal and OpenRouter Jev pickers read the public Decisions catalog without any service credential', async t => {
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, 'https://openrouter.ai/api/v1/models?output_modalities=decisions&input_modalities=text');
+    assert.equal(init.method, 'GET');
+    assert.deepEqual(init.headers, {});
+    return Response.json({ data: [{ id: 'typesafe/jev-1.13', architecture: { output_modalities: ['decisions'] } },
+      { id: 'chat-only', architecture: { output_modalities: ['text'] } }] });
+  });
+  for (const provider of ['fal', 'openrouter']) {
+    const models = await listTaskModels('jev', provider, provider + '-key');
+    assert.deepEqual(models.map(row => row.id), ['typesafe/jev-1.13']);
+  }
+  await assert.rejects(listTaskModels('jev', 'unknown', 'unused'), /supportato/);
 });

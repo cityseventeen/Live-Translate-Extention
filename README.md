@@ -39,12 +39,23 @@ Nelle **Opzioni** scegli **fal.ai** per l’attività interessata e incolla il l
 | Risposte e analisi | `https://fal.ai/models/nvidia/nemotron-3-5-super/text/api` | L’endpoint riceve direttamente la domanda e il contesto; non serve un modello interno. |
 | Risposte tramite router | `openrouter/router` | Compare **Modello interno dell’endpoint**: puoi scegliere, ad esempio, `anthropic/claude-opus-5.5`. La configurazione della versione 2.5 resta valida. |
 | Trascrizione | `https://fal.run/fal-ai/elevenlabs/speech-to-text` | L’endpoint riceve l’audio del passaggio e restituisce la trascrizione. La scelta è indipendente dall’endpoint delle risposte. |
+| Suggerimenti Jev | `https://fal.ai/models/openrouter/router/decisions` | Seleziona `typesafe/jev-1.13` come **Modello Jev**. Il router Decisions riceve il testo e restituisce la scelta della fonte. |
 
 L’estensione riconosce i campi di ingresso e di uscita dallo schema pubblico di fal.ai, senza inviare la chiave né fare un’inferenza di prova. Se l’endpoint richiede altri dati, per esempio un’immagine, o non espone uno schema compatibile, lo segnala prima del salvataggio. Con **Salva opzioni** l’endpoint riconosciuto si applica alla sessione in corso, anche in pausa.
 
 ## Collegare il passaggio a uno studio precedente
 
-In **Opzioni → Suggerimenti di studio · Jev**, attiva la funzione, scegli una [chiave TypeSafe](https://console.typesafe.ai/keys), il modello Jev e le fonti. Puoi includere la sessione in corso, sessioni precedenti, taccuini o un file di testo `.txt`/`.md` fino a 150 KB. I documenti importati restano deselezionati finché non li scegli. Salva: non occorre riaprire la scheda. In originale serve anche una chiave per trascrivere; nel doppiaggio si usa il testo già disponibile.
+In **Opzioni → Suggerimenti di studio · Jev**, attiva la funzione e scegli il **Servizio per i suggerimenti**. Per usare **fal.ai**:
+
+1. In **Chiavi API**, salva una [chiave fal.ai](https://fal.ai/dashboard/keys) con il servizio **fal.ai**, oppure usa un profilo fal.ai già salvato.
+2. Nei suggerimenti scegli **fal.ai** e quella chiave. In **Endpoint fal.ai per i suggerimenti** incolla `https://fal.ai/models/openrouter/router/decisions`.
+3. In **Modello Jev** seleziona o scrivi `typesafe/jev-1.13`, scegli le fonti e premi **Salva opzioni**.
+
+Puoi anche scegliere **OpenRouter** per usare direttamente la sua API Decisions con una [chiave OpenRouter](https://openrouter.ai/settings/keys), oppure **Jev · TypeSafe** con una [chiave TypeSafe](https://console.typesafe.ai/keys). La chiave, il modello e l’endpoint dei suggerimenti sono indipendenti da quelli di trascrizione e risposte.
+
+Spunta **Fonti da confrontare → Tutte le fonti** per cercare in tutto l’archivio di studio, compreso ciò che salverai in futuro: domande e risposte, esempi e riflessioni, taccuini con i loro estratti, trascrizioni originali e tradotte, argomenti, strumenti e fonti con citazioni, documenti `.txt`/`.md` importati. La ricerca avviene nel browser: a Jev arrivano il passaggio e al massimo tre estratti pertinenti, non l’intero archivio.
+
+Se togli la spunta ritrovi la selezione manuale precedente. Puoi anche scegliere soltanto le trascrizioni, le risposte o le analisi di una specifica sessione. In selezione manuale i nuovi documenti (fino a 150 KB ciascuno) vanno spuntati singolarmente. **Salva opzioni** applica la scelta alla sessione in corso. In originale serve una chiave per trascrivere; nel doppiaggio si usa il testo già disponibile.
 
 Per esempio, se avevi chiesto *«Come organizzo i riferimenti con Zotero?»*, il pannello può riproporti la domanda quando il relatore finisce di mostrarlo. La ricerca locale sceglie fino a tre brevi estratti con termini in comune; Jev verifica se il collegamento è abbastanza specifico. Se non lo è, non appare nulla. Il suggerimento non mette in pausa:
 
@@ -99,7 +110,7 @@ La prima domanda usa l’ultimo minuto **fino all’immagine in pausa**. Le doma
 
 Le chiavi e l’archivio restano nel profilo Chrome. Solo i servizi scelti ricevono i dati necessari alla traduzione, alle domande, alla sintesi o all’analisi che hai attivato. Gli spezzoni per il replay restano in memoria. Dettagli: [PRIVACY.md](PRIVACY.md).
 
-Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.6.0.zip`. Se aggiorni il codice di un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e archivio.
+Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.7.0.zip`. Se aggiorni il codice di un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e archivio.
 
 ### Origine del codice
 

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { falEndpointId, falInnerModel, falResult, falRouter, falTextBody, readFalContract } from '../fal-endpoints.js';
 import { initFalField } from '../fal-options.js';
-import { generateText, listTaskModels, resolveFalEndpoint, transcribeStudy } from '../providers.js';
-import { assistantModelSlot, putProfile, serviceConfig, sessionServices } from '../service-settings.js';
+import { chooseStudySource, generateText, listTaskModels, resolveFalEndpoint, transcribeStudy } from '../providers.js';
+import { modelSlot, putProfile, serviceConfig, sessionServices } from '../service-settings.js';
 
 const string = { type: 'string' };
 const object = (properties, required = []) => ({ type: 'object', properties, required });
@@ -103,7 +103,7 @@ test('use the endpoint’s model enum and default, keep its override distinct fr
   assert.throws(() => falInnerModel(endpoint, 'not-listed'), /modelli interni/);
   const config = serviceConfig({ assistantProvider: 'fal', assistantModels: { fal: 'saved/router-model' } });
   config.falEndpoints = { assistant: endpoint };
-  config.assistantModels[assistantModelSlot('fal', id)] = other;
+  config.assistantModels[modelSlot('fal', id)] = other;
   assert.equal(sessionServices(config, 'original').assistantModel, other);
   const body = falTextBody(endpoint, other, 'In italiano.', messages);
   assert.equal(body.model, other);
@@ -188,4 +188,38 @@ test('a delayed schema result cannot replace a newer paste, and checking the sam
   controller.abort();
   await assert.rejects(generateText('fal', 'key', '', 'Spiega.', messages, controller.signal, selection), { name: 'AbortError' });
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('a custom fal Decisions endpoint uses its own state shape and model contract; chat endpoints are rejected before inference', async t => {
+  const id = 'team/study-decisions', inner = 'my-jev';
+  const spec = schema(id, object({ state: string, questions: object({}), model: { type: 'string', enum: [inner] } }, ['state', 'questions', 'model']),
+    object({ answers: object({}) }));
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push(url);
+    if (init.method === 'GET') {
+      assert.equal(new URL(url).searchParams.get('endpoint_id'), id);
+      assert.deepEqual(init.headers, {});
+      return Response.json(spec);
+    }
+    assert.equal(url, `https://fal.run/${id}`);
+    assert.equal(init.headers.Authorization, 'Key decisions-only');
+    const body = JSON.parse(init.body);
+    assert.equal(body.state, 'Passaggio');
+    assert.equal(body.model, inner);
+    assert.equal(body.questions.match.criteria.q0, 'Domanda');
+    return Response.json({ answers: { match: { type: 'choice', choice: 'q0', confidence: 0.95 } } });
+  });
+  const endpoint = await resolveFalEndpoint('jev', `https://fal.ai/models/${id}/api`);
+  assert.deepEqual(await listTaskModels('jev', 'fal', 'unused', undefined, endpoint), [{ id: inner }]);
+  const match = model => chooseStudySource({ jevProvider: 'fal', jevKey: 'decisions-only', jevModel: model, falJev: endpoint }, 'Passaggio', ['Domanda']);
+  await assert.rejects(match(''), /modello interno richiesto/);
+  await assert.rejects(match('chat-model'), /modelli interni ammessi/);
+  assert.equal(await match(inner), 0);
+  assert.equal(calls.length, 2);
+  const chat = schema(id, object({ prompt: string }, ['prompt']), object({ output: string }));
+  assert.throws(() => readFalContract('jev', id, chat), /Decisions/);
+  const extra = schema(id, object({ state: string, questions: object({}), image_url: string }, ['state', 'questions', 'image_url']), object({ answers: object({}) }));
+  assert.throws(() => readFalContract('jev', id, extra), /image_url/);
+  assert.throws(() => readFalContract('assistant', id, spec), /per le risposte/);
 });

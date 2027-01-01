@@ -229,6 +229,7 @@ field('delete').onclick = async () => {
     await deleteSession(selected);
     selected = '';
     await refreshSessions();
+    chrome.runtime.sendMessage({ target: 'panel', type: 'sessions' }).catch(() => {});
   } catch (error) { errorMessage(error); }
 };
 

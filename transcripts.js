@@ -166,11 +166,15 @@ export function listMaterials() {
   return run('materials', 'readonly', tx => tx.objectStore('materials').getAll());
 }
 
-// Read only the selected study sources. In particular, matching a passage
-// never needs the archive of every transcript or every imported document.
 export async function readSuggestionSources(selection, currentId) {
-  const result = { questions: [], notes: [], materials: [] };
-  await run(Object.keys(result), 'readonly', tx => {
+  if (selection.includes('all')) {
+    // Same snapshot as the full export, including sources added after Save.
+    // Answers/reflective writing are separate from unresolved questions.
+    const archive = await readStudyArchive();
+    return { ...archive, answers: archive.questions, fullArchive: true };
+  }
+  const result = { questions: [], answers: [], notes: [], materials: [], sessions: [], cues: [], insights: [] };
+  await run(['questions', 'notes', 'materials', 'sessions', 'cues', 'insights'], 'readonly', tx => {
     function collect(name, request) {
       request.onsuccess = () => { for (const row of request.result) result[name].push(row); };
     }
@@ -183,6 +187,13 @@ export async function readSuggestionSources(selection, currentId) {
         collect('notes', tx.objectStore('notes').index('source').getAll(id));
       } else if (value.startsWith('document:')) {
         collect('materials', tx.objectStore('materials').getAll(id));
+      } else if (value.startsWith('answers:')) {
+        collect('answers', tx.objectStore('questions').getAll(sessionRange(id)));
+      } else if (value.startsWith('transcript:')) {
+        collect('sessions', tx.objectStore('sessions').getAll(id));
+        collect('cues', tx.objectStore('cues').getAll(sessionRange(id)));
+      } else if (value.startsWith('analysis:')) {
+        collect('insights', tx.objectStore('insights').index('session').getAll(id));
       }
     }
   });

@@ -16,7 +16,7 @@
     <p class="hint">Puoi salvare più chiavi dello stesso servizio. La prima viene selezionata per le attività senza assegnazione; qui sotto puoi cambiarla. Salvare una chiave non attiva Jev. Le chiavi restano in questo profilo Chrome.</p>
     <section><label for="profileId">Chiave da modificare</label><select id="profileId"></select></section>
     <section><label for="profileProvider">Servizio della chiave</label><select id="profileProvider"></select></section>
-    <section><label for="profileName">Nome per riconoscerla</label><input id="profileName" type="text" maxlength="80" placeholder="Es. OpenRouter personale" required></section>
+    <section><label for="profileName">Nome per riconoscerla</label><input id="profileName" type="text" maxlength="80" placeholder="Es. Chiave personale" required></section>
     <section><label for="profileSecret">Chiave API</label><div class="key-row">
       <input id="profileSecret" type="password" autocomplete="off" spellcheck="false" required>
       <button id="toggleKey" type="button" class="btn-secondary">Mostra</button>
@@ -107,16 +107,27 @@
       <h2>Suggerimenti di studio · Jev</h2>
       <label class="checkbox"><input id="jevEnabled" type="checkbox">Attiva i suggerimenti durante l’ascolto</label>
       <p class="hint">Jev confronta un breve passaggio con domande, appunti o estratti pertinenti delle sole fonti selezionate. In originale il servizio di trascrizione riceve l’audio. Il video non viene messo in pausa quando appare un suggerimento.</p>
-      <section><label for="jevKey">Chiave Jev (TypeSafe)</label><select id="jevKey"></select></section>
+      <section><label for="jevProvider">Servizio per i suggerimenti</label><select id="jevProvider"></select>
+        <p class="hint">Scegli dove eseguire il modello Jev: direttamente su TypeSafe, tramite fal.ai o tramite OpenRouter.</p></section>
+      <section><label for="jevKey" id="jevKeyLabel">Chiave per i suggerimenti</label><select id="jevKey"></select></section>
+      <section id="falJevSettings" hidden><label for="falJevEndpoint">Endpoint fal.ai per i suggerimenti</label>
+        <input id="falJevEndpoint" type="text" spellcheck="false" autocomplete="off" aria-describedby="falJevHint falJevStatus">
+        <p class="hint" id="falJevHint">Incolla un link o un ID di un endpoint Decisions. Esempio: <code>https://fal.ai/models/openrouter/router/decisions</code> con il modello <code>typesafe/jev-1.13</code>.</p>
+        <p class="hint" id="falJevStatus" role="status"></p>
+      </section>
       <section id="jevPicker"><label for="jevModel">Modello Jev</label>
         <div class="key-row"><input id="jevModel" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="jevList">
           <button type="button" class="btn-secondary" aria-controls="jevList">Mostra tutti</button></div>
         <div class="model-results" hidden><p class="hint" role="status"></p><ul id="jevList" role="listbox" aria-label="Modelli Jev" hidden></ul></div>
       </section>
-      <fieldset><legend>Fonti da confrontare</legend><div id="jevSources"></div></fieldset>
+      <fieldset><legend>Fonti da confrontare</legend>
+        <label class="checkbox"><input type="checkbox" id="jevAllSources" value="all" aria-describedby="jevAllHint" aria-controls="jevSources">Tutte le fonti</label>
+        <p id="jevAllHint" class="hint">Include anche i dati di studio che salverai in futuro: trascrizioni originali e tradotte, domande, risposte, riflessioni, esempi, appunti, analisi con citazioni e documenti importati. Togli la spunta per tornare alla selezione manuale.</p>
+        <div id="jevSources"></div>
+      </fieldset>
       <section><label for="studyFile">Aggiungi un documento di studio (.txt o .md, max 150 KB)</label>
         <input id="studyFile" type="file" accept=".txt,.md,text/plain,text/markdown">
-        <p class="hint" id="materialStatus" role="status">Il testo viene conservato nel browser. Spunta il documento per usarlo.</p>
+        <p class="hint" id="materialStatus" role="status">Il testo viene conservato nel browser. Spunta il documento oppure scegli «Tutte le fonti» per usarlo.</p>
       </section>
     </div>
     <div class="card"><div class="actions"><button class="btn-primary">Salva opzioni</button><span id="savedNote" role="status"></span></div>

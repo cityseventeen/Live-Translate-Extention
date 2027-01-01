@@ -436,7 +436,8 @@ async function configure(s, { settings, media, retime }) {
   s.playback.configure(settings);
   s.original?.resize(historySeconds(settings));
   const sourcesChanged = JSON.stringify(old.jevSources) !== JSON.stringify(settings.jevSources);
-  if (sourcesChanged || asr || changed('jevKey', 'jevEnabled', 'jevModel')) {
+  const jevChanged = changed('jevProvider', 'jevKey', 'jevEnabled', 'jevModel') || JSON.stringify(old.falJev) !== JSON.stringify(settings.falJev);
+  if (sourcesChanged || asr || jevChanged) {
     // A credential rotation must not wipe a reflection the viewer is typing.
     s.suggestions.reset(settings.jevEnabled && !sourcesChanged);
   }

@@ -1,6 +1,7 @@
 export const falRouter = 'openrouter/router';
 export const falTranscribers = ['fal-ai/whisper', 'fal-ai/wizper'];
-export const defaultFalEndpoint = { assistant: falRouter, asr: falTranscribers[0] };
+export const routedJevModel = 'typesafe/jev-1.13';
+export const defaultFalEndpoint = { assistant: falRouter, asr: falTranscribers[0], jev: `${falRouter}/decisions` };
 const routerModel = { catalog: 'openrouter', required: true, fallback: 'openai/gpt-4o-mini' };
 
 // A gallery/API link identifies a model. Neither it nor a server URL from its
@@ -33,6 +34,9 @@ export function falEndpointId(value) {
 export function builtInFalEndpoint(role, id) {
   if (role === 'asr' && falTranscribers.includes(id)) {
     return { id, input: 'audio_url', output: 'text', options: { task: 'transcribe', language: null } };
+  }
+  if (role === 'jev' && id === defaultFalEndpoint.jev) {
+    return { id, input: 'state', output: 'answers', model: { catalog: 'decisions', required: false, fallback: routedJevModel } };
   }
   if (role === 'assistant') {
     if (id === falRouter) return { id, input: 'prompt', system: 'system_prompt', output: 'output', model: routerModel };
@@ -83,7 +87,16 @@ export function readFalContract(role, id, spec) {
     return matches.find(name => schema.required?.includes(name)) || matches[0];
   }
   const contract = { id };
-  if (role === 'asr') {
+  if (role === 'jev') {
+    const objectState = variant(spec, input.properties.state, 'object');
+    const acceptsState = objectState || variant(spec, input.properties.state, 'string');
+    if (!acceptsState || !variant(spec, input.properties.questions, 'object') || !variant(spec, output.properties.answers, 'object')) {
+      fail('per i suggerimenti serve un endpoint Decisions con state, questions e answers.');
+    }
+    contract.input = 'state';
+    contract.output = 'answers';
+    if (!objectState) contract.textState = true;
+  } else if (role === 'asr') {
     contract.input = field(input, ['audio_url', 'audio_file_url', 'audio', 'file_url', 'input_audio_url'], 'string');
     contract.output = field(output, ['text', 'transcription', 'transcript', 'transcribed_text', 'output'], 'string');
     if (!contract.input || !contract.output) fail('per trascrivere servono un ingresso audio e un risultato di testo.');
@@ -109,13 +122,14 @@ export function readFalContract(role, id, spec) {
     const system = field(input, ['system_prompt', 'system_instruction', 'instructions', 'system'], 'string');
     if (system) contract.system = system;
     else if (contract.input === 'messages' && roles.enum && !roles.enum.includes('system')) contract.instructUser = true;
-    const model = variant(spec, input.properties.model, 'string');
-    if (model) {
-      contract.model = { required: !!input.required?.includes('model'), fallback: input.properties.model.default || model.default || '' };
-      if (model.enum) contract.model.choices = model.enum.filter(choice => typeof choice === 'string');
-    }
+  }
+  const model = role !== 'asr' && variant(spec, input.properties.model, 'string');
+  if (model) {
+    contract.model = { required: !!input.required?.includes('model'), fallback: input.properties.model.default || model.default || '' };
+    if (model.enum) contract.model.choices = model.enum.filter(choice => typeof choice === 'string');
   }
   const supplied = [contract.input, contract.system, contract.model && 'model', ...Object.keys(contract.options || {})];
+  if (role === 'jev') supplied.push('questions');
   const missing = (input.required || []).filter(name => !supplied.includes(name));
   if (missing.length) fail(`richiede anche questi campi, che l’estensione non fornisce: ${missing.join(', ')}.`);
   return contract;

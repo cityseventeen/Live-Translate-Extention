@@ -8,7 +8,7 @@ export function initFalField(role, input, status, onEdit, onRecognized) {
   function describe(endpoint) {
     if (!endpoint.input) return 'Incolla il link o scrivi l’ID. Lo schema viene verificato senza usare la chiave.';
     return `Endpoint riconosciuto: ${endpoint.id} · ${endpoint.input} → ${endpoint.output}.` +
-      (role === 'assistant' && !endpoint.model ? ' Questo endpoint non richiede un modello interno.' : '');
+      (role !== 'asr' && !endpoint.model ? ' Questo endpoint non richiede un modello interno.' : '');
   }
 
   async function check(selection) {
