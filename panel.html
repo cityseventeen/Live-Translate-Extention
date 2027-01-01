@@ -14,6 +14,7 @@
     <h2 id="player">Sessione attiva</h2>
     <p id="status">Caricamento…</p><p id="sync" class="hint"></p>
     <div class="buttons"><button id="toggle" disabled>Pausa</button><button id="replay" disabled>Riascolta 15 s</button></div>
+    <button id="switch-mode" type="button" hidden>Ascolta l’originale</button>
   </section>
   <section class="card" aria-labelledby="notebook">
     <h2 id="notebook">Taccuino</h2>
@@ -30,6 +31,18 @@
       <label for="note-tag">Etichetta</label><select id="note-tag"></select>
       <div class="buttons"><button>Salva modifiche</button><button id="cancel-note" type="button">Annulla</button></div>
     </form>
+  </section>
+  <section class="card" aria-labelledby="insights-heading">
+    <h2 id="insights-heading">Argomento e riferimenti citati</h2>
+    <button id="analyze" disabled>Analizza fino a qui</button>
+    <label class="checkbox"><input id="auto-analysis" type="checkbox" disabled>Analizza automaticamente questa sessione</label>
+    <p class="hint">Il pulsante invia solo il nuovo passaggio disponibile (fino a 5 minuti). L’automatico esamina il parlato successivo in blocchi di circa 15 s. In originale viene inviato l’audio; nel doppiaggio il testo già trascritto.</p>
+    <p id="analysis-status" role="status"></p>
+    <p id="live-topic" role="status" hidden></p>
+    <label for="insight-source">Risultati per sessione</label><select id="insight-source"></select>
+    <p id="insight-topic"></p>
+    <ul id="references"></ul>
+    <button id="delete-insights" disabled>Elimina questi risultati</button>
   </section>
   <section class="card" aria-labelledby="study">
     <h2 id="study">Domande sul passaggio</h2>

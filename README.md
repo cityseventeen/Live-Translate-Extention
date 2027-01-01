@@ -5,12 +5,12 @@ Studia un video o un webinar **nella lingua originale o con il doppiaggio**. Puo
 ## Installazione
 
 1. In **Chrome 116 o successivo** apri `chrome://extensions`, abilita **Modalità sviluppatore** e scegli **Carica estensione non pacchettizzata**. Seleziona la cartella di questo repository, quella che contiene `manifest.json`.
-2. Fissa l’icona del taccuino alla barra. Su una nuova installazione il clic avvia **Studio in lingua originale**, senza chiavi. Un altro clic termina la sessione. Puoi scegliere la modalità anche dal menu dell’icona; se stai aggiornando un’installazione con doppiaggio già configurato, il clic conserva la scelta precedente.
+2. Fissa l’icona del taccuino alla barra. Il clic avvia **Studio in lingua originale**, salvo che tu abbia salvato **Doppiaggio** come modalità d’avvio. Avere una chiave configurata non seleziona il doppiaggio. Un altro clic termina la sessione. La modalità appare nel pannello anche in pausa; **Ascolta l’originale** permette di cambiare sulla stessa scheda.
 3. Per fare domande inserisci la **chiave dell’assistente** nelle Opzioni. Solo se vuoi il doppiaggio, configura anche il servizio vocale e la lingua di destinazione. Le opzioni si applicano dalla sessione successiva.
 
 ## Se il video è già in italiano
 
-Su una diretta scegli **Studia in lingua originale** all’inizio dell’ascolto. Senti l’audio della scheda senza ritardi aggiunti al video. Da quel momento l’estensione conserva in memoria, a rotazione, gli ultimi **15 secondi** (5, 15 o 30 nelle opzioni). Non devi registrare a mano ogni passaggio.
+Su una diretta scegli **Studia in lingua originale** all’inizio dell’ascolto. Per impostazione predefinita senti l’audio della scheda senza ritardare l’immagine. Il riascolto copre gli ultimi **15 secondi** (5, 15 o 30 nelle opzioni). Con una chiave assistente, una finestra locale più lunga consente di analizzare su richiesta anche i passaggi precedenti.
 
 - **Pausa / Riprendi** controlla il player quando accessibile. In una riunione senza player controllabile ferma l’ascolto locale; la riunione continua.
 - **Riascolta** riavvolge il video quando il tratto è ancora disponibile e si ferma al punto da cui sei partito. Su una diretta senza riavvolgimento mette in pausa l’ascolto e riproduce **il suono originale già conservato**, anche più volte. All’inizio della sessione avrai solo i secondi ascoltati fin lì. Alla ripresa, una sorgente senza DVR può essere già più avanti.
@@ -33,9 +33,19 @@ Per l’assistente puoi abbinare **OpenAI** o **Gemini** a ciascuno dei due serv
 - **Torna al punto** usa il player originale se il tempo è ancora raggiungibile. Per un video YouTube registrato puoi riaprirlo al minuto segnato anche a scheda chiusa, mantenendo la playlist se presente. Le dirette senza riavvolgimento conservano l’appunto; non viene salvata una registrazione. Con solo audio e nessun player accessibile serve una sessione di studio attiva: il tempo è etichettato **Sessione**.
 - **Esporta appunti HTML** raccoglie gli appunti del video in ordine di tempo, con testo, estratti e link YouTube disponibili. L’archivio delle trascrizioni resta separato: eliminare una trascrizione non cancella gli appunti che hai scelto di conservare.
 
+## Argomento e riferimenti citati
+
+La sezione sotto **Taccuino** conserva per sessione l’argomento dell’ultimo passaggio analizzato e gli strumenti o le fonti nominate. Per ogni nome mostra la frase della trascrizione e l’intervallo del passaggio: non sono timecode parola per parola. I nomi ripetuti compaiono una sola volta nella lista. La trascrizione automatica può sbagliare un nome proprio.
+
+- **Analizza fino a qui**: un clic, anche durante la riproduzione. Analizza il parlato non ancora esaminato nella finestra degli ultimi **5 minuti**, fino all’immagine visibile. Non invia di nuovo il passaggio se premi due volte nello stesso punto. In originale usa l’audio conservato in memoria; nel doppiaggio riusa il testo originale già trascritto.
+- **Analizza automaticamente questa sessione**: spento a ogni nuova sessione. Quando lo attivi esamina il nuovo parlato a blocchi di circa **15 s**, con una sola analisi in corso. Puoi spegnerlo dal pannello. In originale un blocco parlato può comportare una chiamata per trascrivere e una per estrarre i riferimenti; nel doppiaggio serve solo la seconda.
+- **Ritardo aggiuntivo per l’analisi IA** (Opzioni): **0** per impostazione predefinita; scegli 5, 10 o 15 s se vuoi dare all’assistente tempo per preparare le indicazioni. Sui player compatibili ritarda **audio e video insieme**, in entrambe le modalità. In originale questo è l’unico ritardo; nel doppiaggio si somma al ritardo della voce. Non abilita l’analisi automatica. All’avvio il buffer deve riempirsi; se il player non consente di ritardare l’immagine, l’ascolto non viene ritardato.
+
+L’analisi automatica può elaborare il parlato prima che tu lo veda: se la risposta è pronta, l’argomento si vede durante il passaggio nel pannello e sul video, dove l’estensione può mostrare le indicazioni. I riferimenti appaiono e vengono salvati quando raggiungi la fine del rispettivo estratto, oppure dopo se la risposta arriva tardi. Un salto nel video scarta i risultati ancora in attesa; una nuova navigazione completa spegne l’analisi automatica. Ritrovi i risultati salvati dopo lo stop o il riavvio; **Elimina questi risultati** cancella l’archivio della sessione selezionata.
+
 ## Allineare video e voce
 
-In **Opzioni → Ritardo dell’immagine** scegli da 2 a 15 secondi, oppure disattiva il ritardo. Il player continua ad alimentare il traduttore; nella stessa pagina vedi i fotogrammi conservati nel buffer. La voce viene programmata a partire dal momento di acquisizione della frase, con lo stesso ritardo. All’avvio e dopo un salto nel video, la prima immagine resta ferma mentre il buffer si riempie. Se il servizio risponde oltre il ritardo scelto, la frase si sente appena disponibile: aumenta il ritardo se capita spesso. Con OpenAI prova **8–12 s**.
+In **Opzioni → Ritardo per il solo doppiaggio** scegli da 2 a 15 secondi, oppure disattiva il ritardo. Il player continua ad alimentare il traduttore; nella stessa pagina vedi i fotogrammi conservati nel buffer. La voce viene programmata a partire dal momento di acquisizione della frase, con lo stesso ritardo. All’avvio e dopo un salto nel video, la prima immagine resta ferma mentre il buffer si riempie. Se il servizio risponde oltre il ritardo scelto, la frase si sente appena disponibile: aumenta il ritardo se capita spesso. Con OpenAI, un tratto riconosciuto come già nella lingua scelta viene riprodotto con l’audio originale quando non richiedi una rilettura sintetica.
 
 Questo sistema funziona anche con video HTML in diretta senza riavvolgimento: non scarica il filmato e non richiede una seconda riproduzione. L’anteprima usa fino a 12 fotogrammi al secondo e adatta la risoluzione per limitare la memoria. È un allineamento **per passaggio**, non labiale o parola per parola.
 
@@ -55,9 +65,9 @@ La prima domanda usa l’ultimo minuto **fino all’immagine in pausa**. Le doma
 
 ## Dati e distribuzione
 
-Le chiavi e l’archivio restano nel profilo Chrome. Solo i servizi scelti ricevono i dati necessari alla traduzione, alla domanda o alla sintesi. Gli spezzoni per il replay restano in memoria. Dettagli: [PRIVACY.md](PRIVACY.md).
+Le chiavi e l’archivio restano nel profilo Chrome. Solo i servizi scelti ricevono i dati necessari alla traduzione, alle domande, alla sintesi o all’analisi che hai attivato. Gli spezzoni per il replay restano in memoria. Dettagli: [PRIVACY.md](PRIVACY.md).
 
-Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.1.0.zip`. Se aggiorni un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e trascrizioni.
+Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.2.0.zip`. Se aggiorni un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni, trascrizioni e appunti.
 
 ### Origine del codice
 

@@ -88,7 +88,9 @@
   }
 
   function candidates(doc, result) {
-    result.push(...doc.querySelectorAll('video, audio'));
+    for (const player of doc.querySelectorAll('video, audio')) {
+      if (player.readyState || player.currentSrc || player.srcObject) result.push(player);
+    }
     for (const frame of doc.querySelectorAll('iframe')) {
       try {
         if (frame.contentDocument) candidates(frame.contentDocument, result);
@@ -135,7 +137,7 @@
       this.events?.abort();
       this.player = player;
       this.reset();
-      this.pauseLocked = !!(player?.paused && player.readyState >= 2);
+      this.pauseLocked = false;
       if (!player) return;
       this.events = new AbortController();
       const listen = (name, fn) => player.addEventListener(name, fn, { signal: this.events.signal });
@@ -143,14 +145,15 @@
         listen(name, () => {
           // A seek can emit multiple `seeking` events; the final position is
           // sampled on seeked. Each discontinuity invalidates pending speech.
-          this.reset();
+          this.reset(name === 'seeking' && player.paused);
+          this.updatePicture();
           this.publish();
         });
       }
-      for (const name of ['playing', 'play', 'seeked', 'pause', 'ended', 'ratechange', 'waiting']) {
+      for (const name of ['playing', 'play', 'canplay', 'seeked', 'pause', 'ended', 'ratechange', 'waiting']) {
         listen(name, () => {
           if (name === 'waiting') this.waiting = true;
-          if (['playing', 'seeked', 'ended'].includes(name)) this.waiting = false;
+          if (['playing', 'canplay', 'seeked', 'ended'].includes(name)) this.waiting = false;
           if (name === 'pause') this.pauseLocked = !player.ended;
           if (name === 'play' || name === 'ended') this.pauseLocked = this.manual = false;
           this.tickPicture();
@@ -159,11 +162,12 @@
       }
     }
 
-    reset() {
+    reset(keepPause = false) {
       this.picture?.close();
       this.picture = null;
       this.epoch = newEpoch();
-      this.failed = this.waiting = this.manual = false;
+      this.failed = this.waiting = false;
+      if (!keepPause) this.manual = false;
     }
 
     get held() {
@@ -208,7 +212,7 @@
         epoch: this.epoch, sampledAt: timestamp(), hasMedia: !!p,
         position: Number.isFinite(p?.currentTime) ? p.currentTime : null,
         visible: this.picture?.visible ?? (Number.isFinite(p?.currentTime) ? p.currentTime : null),
-        rate: p?.playbackRate || 1, paused: this.held, ended: !!p?.ended,
+        rate: p?.playbackRate || 1, paused: this.held, localPause: !!this.manual, ended: !!p?.ended,
         delay: this.picture ? this.delay : 0,
       };
     }
@@ -220,8 +224,8 @@
         this.manual = false;
         if (this.player?.paused) await this.player.play();
       } else {
+        this.manual = true;
         if (this.player && !this.player.ended) this.player.pause();
-        else this.manual = true; // audio-only tab or already at natural end
       }
       this.tickPicture();
       this.publish();

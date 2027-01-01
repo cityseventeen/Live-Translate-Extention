@@ -12,9 +12,11 @@ export class RecentAudio {
     this.samples.fill(0);
     this.next = 0;
     this.length = 0;
+    this.total = 0;
+    this.marks = [];
   }
 
-  push(pcm) {
+  push(pcm, anchor, voiced) {
     const capacity = this.samples.length;
     const tail = pcm.subarray(Math.max(0, pcm.length - capacity));
     const first = Math.min(tail.length, capacity - this.next);
@@ -22,16 +24,39 @@ export class RecentAudio {
     this.samples.set(tail.subarray(first), 0);
     this.next = (this.next + tail.length) % capacity;
     this.length = Math.min(this.length + tail.length, capacity);
+    if (anchor) this.marks.push({ ...anchor, from: this.total, to: this.total + pcm.length, voiced });
+    this.total += pcm.length;
+    while (this.marks.length && this.marks[0].to <= this.total - this.length) this.marks.shift();
   }
 
-  snapshot() {
-    const result = new Int16Array(this.length);
+  snapshot(from = this.total - this.length, to = this.total) {
+    const result = new Int16Array(to - from);
     const capacity = this.samples.length;
-    const start = (this.next - this.length + capacity) % capacity;
-    const first = Math.min(this.length, capacity - start);
+    const start = (this.next - (this.total - from) + capacity) % capacity;
+    const first = Math.min(result.length, capacity - start);
     result.set(this.samples.subarray(start, start + first));
-    result.set(this.samples.subarray(0, this.length - first), first);
+    result.set(this.samples.subarray(0, result.length - first), first);
     return result;
+  }
+
+  // The source can be ahead of both the picture and the sound. Cut at the
+  // visible player time, including a partial packet, before applying the limit.
+  passage(through, seconds, after = 0, since = -Infinity) {
+    const last = this.marks.findLast(mark => mark.time < through);
+    if (!last) return null;
+    const sampleAt = (mark, time) => Math.min(mark.to, mark.from + (time - mark.time) * INPUT_RATE / mark.rate);
+    const to = Math.floor(sampleAt(last, through));
+    // Enabling automatic analysis can split a worklet packet still in flight.
+    const boundary = Number.isFinite(since) && this.marks.findLast(mark => mark.time < since);
+    const from = Math.max(after, this.total - this.length, to - seconds * INPUT_RATE, boundary ? Math.ceil(sampleAt(boundary, since)) : 0);
+    if (to <= from) return null;
+    const first = this.marks.find(mark => mark.to > from);
+    return {
+      from, to, start: first.time + (from - first.from) * first.rate / INPUT_RATE,
+      end: last.time + (to - last.from) * last.rate / INPUT_RATE, clock: last.clock,
+      voiced: this.marks.some(mark => mark.voiced && mark.to > from && mark.from < to),
+      pcm: this.snapshot(from, to),
+    };
   }
 }
 

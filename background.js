@@ -1,4 +1,4 @@
-import { loadSettings, translationKey } from './settings.js';
+import { loadSettings, presentationDelay, translationKey } from './settings.js';
 import { addNote, deleteNote, editNote, getNote, readContext } from './transcripts.js';
 import { makeStudyNote, noteTags, noteTime, youtubeTimestampUrl } from './study-notes.js';
 
@@ -126,7 +126,7 @@ async function start(tab, previous, mode) {
   if (previous) await stop(previous);
   // Stream IDs are short-lived. Obtain one after any previous transcript drain.
   const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
-  if (settings.mode === 'original') settings.delaySeconds = 0;
+  settings.delaySeconds = presentationDelay(settings, settings.mode);
   const item = { id: crypto.randomUUID(), tabId: tab.id, title: tab.title || 'Scheda', mode: settings.mode,
     delaySeconds: settings.delaySeconds, replaySeconds: settings.replaySeconds };
   await chrome.storage.session.set({ active: item, lastNotice: '' });
@@ -248,6 +248,13 @@ async function receive(message, sender) {
   if (sender.url === PANEL) {
     switch (message.type) {
       case 'state': return serialize(panelState);
+      case 'switch-mode': return serialize(async () => {
+        const item = await active();
+        if (!item || item.id !== message.id) throw new Error('La sessione è terminata.');
+        const mode = item.mode === 'original' ? 'translation' : 'original';
+        await start(await chrome.tabs.get(item.tabId), item, mode);
+        return panelState();
+      });
       case 'mark': return markMoment(message.tabId);
       case 'revisit-note': return revisitNote(message.id);
       case 'edit-note':
@@ -266,6 +273,10 @@ async function receive(message, sender) {
       return {};
     }
     if (!item || item.id !== message.id) throw new Error('Avvia una sessione di studio sulla scheda.');
+    if (message.type === 'analyze' || message.type === 'automatic-analysis') {
+      const media = await tabMessage(item, { type: 'snapshot' });
+      return offscreen(message.type, item.id, { enabled: message.enabled === true, media });
+    }
     return control(item, message.action, message.question, false);
   }
   const item = await active();

@@ -1,6 +1,7 @@
 import { listSessions, readCues, deleteSession, cueText } from './transcripts.js';
 import { initNotebook } from './notebook-panel.js';
 import { downloadFile } from './study-notes.js';
+import { refreshInsights, renderInsights } from './insights-panel.js';
 
 const field = id => document.getElementById(id);
 let active = {};
@@ -25,16 +26,27 @@ function renderState(state = {}) {
   if (state.id && active.id === state.id && state.revision < active.revision) return;
   active = state;
   const original = state.mode === 'original';
-  const status = state.paused ? 'In pausa' : state.status !== 'running' ? 'Avvio…' : original ? 'Studio in originale' : 'In traduzione';
+  const mode = original ? 'Studio in originale' : 'Doppiaggio';
+  const status = state.paused ? `${mode} · In pausa` : state.status !== 'running' ? `${mode} · Avvio…` : mode;
   field('status').textContent = state.id ? `${status} · ${state.title}` : 'Per le domande e il riascolto di una diretta: clic destro sull’icona → Studia in lingua originale.';
-  field('sync').textContent = !state.id ? 'Pausa e riascolto dal player sono disponibili se la scheda consente il controllo.' :
-    original ? `Audio originale · ultimi ${state.replaySeconds} s in memoria. ${state.hasMedia ? '' : 'Pausa ferma solo l’ascolto; la diretta può proseguire.'}` :
-    state.delay ? `Immagine ritardata di ${state.delay} s.` :
-    !state.hasMedia ? 'Solo audio. I tempi sono relativi alla sessione; Pausa ferma la traduzione.' :
-    state.requestedDelay ? 'Ritardo immagine non disponibile per questo player. Doppiaggio in diretta.' : 'Video originale, senza ritardo.';
+  let sync = 'Pausa e riascolto dal player sono disponibili se la scheda consente il controllo.';
+  if (state.id && original) {
+    sync = state.delay ? `Audio e video ritardati di ${state.delay} s per l’analisi. All’avvio il suono arriva dopo ${state.delay} s.` :
+      'Audio originale senza ritardo.';
+    if (state.requestedDelay && !state.delay) sync += ' Il ritardo IA non è disponibile per questo player.';
+    if (!state.hasMedia) sync += ' Pausa ferma solo l’ascolto; la diretta può proseguire.';
+  } else if (state.id) {
+    sync = state.delay ? `Doppiaggio e immagine ritardati di ${state.delay} s${state.studyDelay ? ` (di cui ${state.studyDelay} s per l’analisi)` : ''}.` :
+      !state.hasMedia ? 'Solo audio. I tempi sono relativi alla sessione; Pausa ferma la traduzione.' :
+      state.requestedDelay ? 'Ritardo immagine non disponibile per questo player. Doppiaggio in diretta.' : 'Video originale, senza ritardo.';
+  }
+  field('sync').textContent = sync;
   field('toggle').textContent = !state.id ? 'Pausa / Riprendi' : state.paused ? 'Riprendi' : 'Pausa';
   field('replay').textContent = state.id ? `Riascolta ${state.replaySeconds} s` : 'Riascolta';
   field('toggle').disabled = field('replay').disabled = false;
+  field('switch-mode').hidden = !state.id;
+  field('switch-mode').textContent = original ? 'Passa al doppiaggio' : 'Ascolta l’originale';
+  renderInsights(state);
   field('ask-hint').textContent = original ? `La domanda mette in pausa l’ascolto. L’assistente trascrive su richiesta gli ultimi ${state.replaySeconds} s di audio originale disponibili.` :
     state.id ? 'La domanda mette in pausa il player. La prima usa l’ultimo minuto visibile; le successive ampliano il contesto.' : 'Puoi chiedere spiegazioni anche nella lingua del video: serve soltanto la chiave dell’assistente.';
   field('submit').disabled = !state.id || state.busy;
@@ -107,6 +119,17 @@ async function control(action, question) {
 }
 
 field('options').onclick = () => chrome.runtime.openOptionsPage();
+async function sessionCommand(type, fields = {}) {
+  try { renderState(await background({ type, id: active.id, ...fields })); }
+  catch (error) { renderState(active); errorMessage(error); }
+}
+field('switch-mode').onclick = async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try { await sessionCommand('switch-mode'); } finally { button.disabled = false; }
+};
+field('analyze').onclick = () => sessionCommand('analyze');
+field('auto-analysis').onchange = event => sessionCommand('automatic-analysis', { enabled: event.target.checked });
 field('sessions').onchange = event => select(event.target.value).catch(errorMessage);
 field('toggle').onclick = () => control('toggle');
 field('replay').onclick = () => control('replay');
@@ -134,6 +157,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   switch (message.type) {
     case 'state': renderState(message.state); break;
     case 'sessions': refreshSessions(true).catch(errorMessage); break;
+    case 'insights': refreshInsights().catch(errorMessage); break;
     case 'ended':
       renderState({ notice: message.text });
       refreshSessions().catch(errorMessage);
@@ -151,6 +175,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
 });
 
 try {
+  await refreshInsights();
   renderState(await background({ type: 'state' }));
   await refreshSessions();
 } catch (error) {

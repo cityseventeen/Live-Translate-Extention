@@ -31,6 +31,8 @@ FILES=(
   settings.js
   transcripts.js
   study-notes.js
+  insights.js
+  insights-panel.js
   audio.js
   providers.js
   media.js

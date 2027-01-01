@@ -8,6 +8,7 @@
 
   let overlay = null;
   let statusTextEl = null;
+  let topicEl = null;
   let outputEl = null;
   let inputEl = null;
   let removeTimer = null;
@@ -142,7 +143,9 @@
     inputEl = document.createElement('div');
     inputEl.className = 'lt-input';
 
-    overlay.appendChild(statusRow);
+    topicEl = document.createElement('div');
+    topicEl.className = 'lt-topic';
+    overlay.append(statusRow, topicEl);
     overlay.appendChild(outputEl);
     overlay.appendChild(inputEl);
     root.appendChild(overlay);
@@ -167,6 +170,11 @@
     statusTextEl.textContent = text;
   }
 
+  function runningStatus(held) {
+    const mode = original ? 'Studio in originale' : 'Traduzione attiva';
+    return held ? `${mode} · In pausa` : mode;
+  }
+
   function renderCaption(el, raw, maxShown) {
     let text = raw.trimStart();
     if (text.length > maxShown) {
@@ -187,6 +195,10 @@
       return;
     }
     if (message.type === 'native-control') {
+      if (message.action === 'replay' && media?.snapshot().delay) {
+        respond({ done: false }); // replay the heard buffer, not the source ahead of the viewer
+        return;
+      }
       nativeControl(message.action, message.seconds).then(respond, error => respond({ error: error.message }));
       return true;
     }
@@ -210,10 +222,17 @@
         status = 'starting';
         media = new LiveTranslateMedia(message.delay, snapshot => {
           if (snapshot.paused !== paused && status === 'running') {
-            setStatus('on', snapshot.paused ? 'In pausa' : original ? 'Studio in originale' : 'Traduzione attiva');
+            setStatus('on', runningStatus(snapshot.paused));
           }
           paused = snapshot.paused;
-          chrome.runtime.sendMessage({ target: 'offscreen', type: 'media', id: sessionId, media: snapshot }).catch(() => {});
+          chrome.runtime.sendMessage({ target: 'offscreen', type: 'media', id: sessionId, media: snapshot }).then(reply => {
+            if (!reply?.ok || sessionId !== message.id || media?.epoch !== snapshot.epoch) return;
+            const text = reply.value ? `Argomento: ${reply.value}` : '';
+            if (topicEl.textContent !== text) {
+              ensureOverlay();
+              topicEl.textContent = text;
+            }
+          }).catch(() => {});
         });
         paused = media.held;
         setStatus('connecting', original ? 'Avvio dello studio…' : 'Connessione…');
@@ -222,6 +241,10 @@
       return;
     }
     if (!sessionId || message.id !== sessionId) return;
+    if (message.type === 'snapshot') {
+      respond(media.snapshot());
+      return;
+    }
     if (message.type === 'control') {
       cancelNativeReplay();
       media.control(message.action).then(snapshot => respond({ media: snapshot }), error => respond({ error: error.message }));
@@ -235,7 +258,7 @@
       status = message.state;
       switch (message.state) {
         case 'running':
-          setStatus('on', paused ? 'In pausa' : original ? 'Studio in originale' : 'Traduzione attiva');
+          setStatus('on', runningStatus(paused));
           break;
         case 'reconnecting':
           setStatus('connecting', 'Riconnessione…');

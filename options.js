@@ -111,6 +111,7 @@ field('settings').addEventListener('submit', async event => {
       provider: field('provider').value, apiKey: apiKeyInput.value.trim(), openaiKey: field('openaiKey').value.trim(),
       targetLanguageCode: targetLanguageSelect.value, echoTargetLanguage: echoCheckbox.checked, bufferMode: bufferModeSelect.value,
       delaySeconds: Number(field('delaySeconds').value), replaySeconds: Number(field('replaySeconds').value),
+      studyDelaySeconds: Number(field('studyDelaySeconds').value),
       assistantProvider, assistantKeys: settings.assistantKeys, assistantModels: settings.assistantModels,
     });
     savedNote.textContent = 'Salvato. Le opzioni si applicano dalla prossima sessione.';
@@ -120,7 +121,7 @@ field('settings').addEventListener('submit', async event => {
 });
 
 settings = await loadSettings();
-for (const id of ['startMode', 'provider', 'apiKey', 'openaiKey', 'bufferMode', 'delaySeconds', 'replaySeconds', 'assistantProvider']) {
+for (const id of ['startMode', 'provider', 'apiKey', 'openaiKey', 'bufferMode', 'delaySeconds', 'studyDelaySeconds', 'replaySeconds', 'assistantProvider']) {
   field(id).value = settings[id];
 }
 targetLanguageSelect.value = settings.targetLanguageCode;

@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] — 2027-01-01
+
+- Default to undelayed original audio unless dubbing was explicitly selected. Show the mode even while paused and allow switching from the panel. OpenAI same-language segments retain the speaker’s voice.
+- Analyze new speech on demand or enable automatic collection for a single session. Keep topics and explicitly quoted tools/sources below the notebook, with passage times and a local archive.
+- Added an independent, optional 5/10/15-second delay for audio and picture. Show the topic on the video and in the panel during its passage when it is ready, and save references once the viewer reaches the end of the cited excerpt.
+
 ## [2.1.0] — 2027-01-01
 
 - Renamed the extension to **A margine** and replaced the toolbar, panel and options artwork.

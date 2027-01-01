@@ -93,6 +93,14 @@
   color: #8b93a3;
 }
 
+#__live-translate-overlay .lt-topic {
+  color: #e0e7ff;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#__live-translate-overlay .lt-topic:empty,
 #__live-translate-overlay .lt-output:empty,
 #__live-translate-overlay .lt-input:empty {
   display: none;

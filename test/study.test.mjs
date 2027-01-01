@@ -20,15 +20,15 @@ test('the rolling original audio keeps exactly the last 15 seconds, including si
   assert.equal(audio[0], 4);
 });
 
-test('original study is the default without keys; an explicit choice wins over a legacy dubbing key', async t => {
+test('storing a provider key never opts into dubbing; an explicitly chosen mode is kept', async t => {
   let saved = {};
   t.after(() => { delete globalThis.chrome; });
   globalThis.chrome = { storage: { local: { get: async defaults => ({ ...defaults, ...saved }) } } };
   assert.equal((await loadSettings()).startMode, 'original');
   saved = { provider: 'openai', openaiKey: 'configured' };
-  assert.equal((await loadSettings()).startMode, 'translation');
-  saved.startMode = 'original';
   assert.equal((await loadSettings()).startMode, 'original');
+  saved.startMode = 'translation';
+  assert.equal((await loadSettings()).startMode, 'translation');
 });
 
 test('the original-language assistant transcribes WAV and speaks using its own provider and key', async t => {

@@ -22,3 +22,7 @@ textarea { width: 100%; resize: vertical; }
 #notes p, #notes blockquote { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
 #notes blockquote { border-left: 3px solid #91d3bd; padding-left: 8px; color: var(--text-dim); }
 #note-status { font-size: 13px; }
+#switch-mode, #analyze { margin: 8px 0; }
+#references { padding-left: 18px; }
+#references li { margin-bottom: 8px; overflow-wrap: anywhere; }
+#references blockquote { margin: 2px 0; color: var(--text-dim); }

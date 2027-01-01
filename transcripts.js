@@ -6,7 +6,7 @@ function openDatabase() {
   if (!database) {
     database = new Promise((resolve, reject) => {
       // The database name is also the upgrade path for Live Translate 2.0.
-      const request = indexedDB.open('live-translate-history', 2);
+      const request = indexedDB.open('live-translate-history', 3);
       request.onupgradeneeded = ({ oldVersion }) => {
         const db = request.result;
         if (oldVersion < 1) {
@@ -14,7 +14,9 @@ function openDatabase() {
           const cues = db.createObjectStore('cues', { keyPath: ['sessionId', 'index'] });
           cues.createIndex('position', ['sessionId', 'epoch', 'time']);
         }
-        db.createObjectStore('notes', { keyPath: 'id' });
+        if (oldVersion < 2) db.createObjectStore('notes', { keyPath: 'id' });
+        const insights = db.createObjectStore('insights', { keyPath: ['sessionId', 'epoch', 'batch'] });
+        insights.createIndex('session', 'sessionId');
       };
       request.onsuccess = () => {
         const db = request.result;
@@ -99,6 +101,28 @@ export async function editNote(id, text, tag) {
 
 export function deleteNote(id) {
   return run('notes', 'readwrite', tx => tx.objectStore('notes').delete(id));
+}
+
+export function saveInsights(items) {
+  return run('insights', 'readwrite', tx => {
+    for (const item of items) tx.objectStore('insights').put(item);
+  });
+}
+
+export function listInsights() {
+  return run('insights', 'readonly', tx => tx.objectStore('insights').getAll());
+}
+
+export function deleteInsights(sessionId) {
+  return run('insights', 'readwrite', tx => {
+    const store = tx.objectStore('insights');
+    const cursor = store.index('session').openKeyCursor(IDBKeyRange.only(sessionId));
+    cursor.onsuccess = () => {
+      if (!cursor.result) return;
+      store.delete(cursor.result.primaryKey);
+      cursor.result.continue();
+    };
+  });
 }
 
 export function cueText(cue) {
