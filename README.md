@@ -4,7 +4,7 @@ Studia un video o un webinar **nella lingua originale o con il doppiaggio**. Puo
 
 ## Installazione
 
-1. In **Chrome 116 o successivo** apri `chrome://extensions`, abilita **Modalità sviluppatore** e scegli **Carica estensione non pacchettizzata**. Seleziona la cartella di questo repository, quella che contiene `manifest.json`.
+1. In **Chrome 140 o successivo** apri `chrome://extensions`, abilita **Modalità sviluppatore** e scegli **Carica estensione non pacchettizzata**. Seleziona la cartella di questo repository, quella che contiene `manifest.json`.
 2. Fissa l’icona del taccuino alla barra. Il clic avvia **Studio in lingua originale**, salvo che tu abbia salvato **Doppiaggio** come modalità d’avvio. Avere una chiave configurata non seleziona il doppiaggio. Un altro clic termina la sessione. La modalità appare nel pannello anche in pausa; **Ascolta l’originale** permette di cambiare sulla stessa scheda.
 3. In **Opzioni → Chiavi API**, scegli il servizio, dai un nome alla chiave e premi **Salva chiave**. Puoi conservarne più di una dello stesso servizio. Più sotto scegli la chiave e il modello per ogni attività, poi premi **Salva opzioni**. Le scelte valgono anche per la sessione in corso, in riproduzione o in pausa. Aggiornare una chiave già assegnata basta a sostituirla; eliminarla non attiva un’altra chiave al suo posto. Le chiavi e i modelli delle versioni precedenti vengono conservati.
 
@@ -66,7 +66,8 @@ Per esempio, se avevi chiesto *«Come organizzo i riferimenti con Zotero?»*, il
 ## Il taccuino
 
 - **Segna qui** dal menu dell’icona, dal pannello o con **Alt+Shift+M** (personalizzabile in `chrome://extensions/shortcuts`). Se apri il pannello su una nuova scheda e Chrome non ha ancora concesso accesso al player, usa il menu o la scorciatoia sul video.
-- **Clic destro → Apri taccuino e trascrizioni**. Per ogni segno puoi scrivere una nota e scegliere *Da rivedere*, *Da approfondire* o *Da ricordare*. Con il doppiaggio si salva il tempo dell’immagine **visibile**, insieme all’ultimo estratto già trascritto nei 30 secondi precedenti, se disponibile.
+- **Clic destro sull’icona → Apri taccuino e trascrizioni** apre la barra laterale solo nella scheda corrente. Puoi tenerla aperta in più schede scegliendo il comando in ciascuna. Quando torni a una scheda, la ritrovi come l’avevi lasciata; se in quella scheda visiti un’altra pagina, il pannello si chiude.
+- Per ogni segno puoi scrivere una nota e scegliere *Da rivedere*, *Da approfondire* o *Da ricordare*. Con il doppiaggio si salva il tempo dell’immagine **visibile**, insieme all’ultimo estratto già trascritto nei 30 secondi precedenti, se disponibile.
 - **Torna al punto** usa il player originale se il tempo è ancora raggiungibile. Per un video YouTube registrato puoi riaprirlo al minuto segnato anche a scheda chiusa, mantenendo la playlist se presente. Le dirette senza riavvolgimento conservano l’appunto; non viene salvata una registrazione. Con solo audio e nessun player accessibile serve una sessione di studio attiva: il tempo è etichettato **Sessione**.
 - **Esporta appunti HTML** raccoglie gli appunti del video in ordine di tempo, con testo, estratti e link YouTube disponibili. L’archivio delle trascrizioni resta separato: eliminare una trascrizione non cancella gli appunti che hai scelto di conservare.
 
@@ -110,7 +111,7 @@ La prima domanda usa l’ultimo minuto **fino all’immagine in pausa**. Le doma
 
 Le chiavi e l’archivio restano nel profilo Chrome. Solo i servizi scelti ricevono i dati necessari alla traduzione, alle domande, alla sintesi o all’analisi che hai attivato. Gli spezzoni per il replay restano in memoria. Dettagli: [PRIVACY.md](PRIVACY.md).
 
-Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.7.0.zip`. Se aggiorni il codice di un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e archivio.
+Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.7.1.zip`. Se aggiorni il codice di un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e archivio.
 
 ### Origine del codice
 

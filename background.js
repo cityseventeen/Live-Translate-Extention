@@ -1,6 +1,7 @@
 import { defaults, loadSettings, presentationDelay, sessionSettings, translationKey } from './settings.js';
 import { addNote, deleteNote, editNote, getNote, readContext } from './transcripts.js';
 import { makeStudyNote, noteTags, noteTime, youtubeTimestampUrl } from './study-notes.js';
+import { initTabPanels } from './tab-panels.js';
 
 const OFFSCREEN = chrome.runtime.getURL('offscreen.html');
 const PANEL = chrome.runtime.getURL('panel.html');
@@ -11,6 +12,7 @@ const MENU = {
   translation: 'Avvia il doppiaggio', clarify: 'Non ho capito', expand: 'Approfondisci',
 };
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+const openTabPanel = initTabPanels();
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     // Chrome shows at most six top-level items on an extension action.
@@ -193,8 +195,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     return;
   }
   if (key === 'panel') {
-    // open() needs the menu's user gesture (before any await).
-    chrome.sidePanel.open({ windowId: tab.windowId }).catch(error => problem(tab.id, error.message));
+    if (tab?.id != null) openTabPanel(tab).catch(error => problem(tab.id, error.message));
     return;
   }
   if (key === 'original' || key === 'translation') {

@@ -28,6 +28,7 @@ mkdir -p "$STAGE"
 FILES=(
   manifest.json
   background.js
+  tab-panels.js
   settings.js
   service-settings.js
   transcripts.js

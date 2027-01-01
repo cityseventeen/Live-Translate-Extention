@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.7.1] — 2027-01-01
+
+- The study side panel opens per tab. It stays closed on other pages until explicitly opened there, and navigating to a different page in the same tab closes that page's panel.
+- The declared minimum is now Chrome 140, the first version with the `storage.local.setAccessLevel()` API already required at startup to protect saved credentials.
+
 ## [2.7.0] — 2027-01-01
 
 - Choose the service for Jev suggestions independently: TypeSafe, fal.ai (including `openrouter/router/decisions` with `typesafe/jev-1.13`) or OpenRouter Decisions. Existing direct TypeSafe settings are retained.
