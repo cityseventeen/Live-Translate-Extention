@@ -60,6 +60,10 @@ export function noteTime(note) {
 }
 
 export function questionContext(turn) {
+  if (turn.kind === 'reflection' || turn.kind === 'example') {
+    const label = turn.kind === 'reflection' ? 'La mia riflessione' : 'Esempio dell’assistente';
+    return `${noteTime(turn)} · ${label} · Da: ${turn.sourceTitle} · ${turn.sourceLocation}`;
+  }
   const length = turn.mode === 'original' ? `Audio originale: ${Math.round(turn.seconds)} s` : `Contesto richiesto: ultimi ${turn.seconds / 60} min`;
   return `${noteTime(turn)} · ${length}`;
 }

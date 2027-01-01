@@ -1,5 +1,5 @@
 import { INPUT_RATE } from './audio.js';
-import { generateText, transcribe } from './providers.js';
+import { generateText, transcribeStudy } from './providers.js';
 import { readContext, saveInsights } from './transcripts.js';
 
 export const ANALYSIS_WINDOW = 300;
@@ -47,8 +47,13 @@ export class SessionInsights {
   get now() { return this.session.voice.currentTime; }
   get visible() { return this.session.media.visible ?? this.now; }
 
+  get available() {
+    const { original, settings } = this.session;
+    return !!settings.assistantKey && (!original || !!(settings.asrKey ?? settings.assistantKey));
+  }
+
   state() {
-    return { available: !!this.session.settings.assistantKey, automatic: this.automatic, busy: !!this.job,
+    return { available: this.available, automatic: this.automatic, busy: !!this.job,
       message: this.message, currentTopic: this.currentTopic };
   }
 
@@ -66,7 +71,7 @@ export class SessionInsights {
   }
 
   toggle(enabled) {
-    if (enabled && !this.session.settings.assistantKey) throw new Error('Imposta la chiave dell’assistente nelle opzioni e riavvia la sessione.');
+    if (enabled && !this.available) throw new Error('Seleziona le chiavi per assistente e trascrizione nelle Opzioni.');
     if (enabled === this.automatic) return;
     this.automatic = enabled;
     if (enabled) {
@@ -81,6 +86,19 @@ export class SessionInsights {
     this.changed();
   }
 
+  reconfigure() {
+    this.job?.abort();
+    this.job = null;
+    this.message = '';
+    if (this.automatic) {
+      // Leave committed offsets and pending findings intact. Only new audio
+      // is sent automatically after a change to the receiving service.
+      this.autoFrom = this.session.media.position ?? this.now;
+      this.autoSample = this.session.original?.total || 0;
+      this.nextAt = this.now + INTERVAL;
+    }
+  }
+
   tick() {
     const cursor = this.visible;
     const topic = this.pending.findLast(row => row.topic && row.start <= cursor && cursor < row.end)?.topic || '';
@@ -89,7 +107,7 @@ export class SessionInsights {
       this.changed();
     }
     this.release();
-    if (this.automatic && !this.job && !this.session.media.paused && this.now >= this.nextAt) this.start(true);
+    if (this.automatic && this.available && !this.job && !this.session.media.paused && this.now >= this.nextAt) this.start(true);
   }
 
   async finish() {
@@ -119,7 +137,7 @@ export class SessionInsights {
   }
 
   start(automatic = false) {
-    if (!this.session.settings.assistantKey) throw new Error('Imposta la chiave dell’assistente nelle opzioni e riavvia la sessione.');
+    if (!this.available) throw new Error('Seleziona le chiavi per assistente e trascrizione nelle Opzioni.');
     if (this.storageError) {
       this.storageError = false;
       this.message = '';
@@ -156,7 +174,7 @@ export class SessionInsights {
       const after = automatic ? Math.max(this.autoSample, this.audioCursor) : this.audioCursor;
       audio = s.original.passage(through, ANALYSIS_WINDOW, after, automatic ? this.autoFrom : undefined);
       if (audio?.voiced && audio.pcm.length >= INPUT_RATE / 4) {
-        const text = await transcribe(assistantProvider, assistantKey, [audio.pcm], signal);
+        const text = await transcribeStudy(s.settings, [audio.pcm], signal);
         if (signal.aborted) return;
         if (text) passages.push({ text, start: audio.start, end: audio.end });
       }
@@ -179,6 +197,7 @@ export class SessionInsights {
       }
     }
     if (passages.length) {
+      s.suggestions?.start(passages);
       const raw = await generateText(assistantProvider, assistantKey, assistantModel, instruction(targetLanguageCode),
         [{ role: 'user', content: JSON.stringify(passages.map(p => p.text)) }], signal);
       if (signal.aborted) return;

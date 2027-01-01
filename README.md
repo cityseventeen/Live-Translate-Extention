@@ -6,7 +6,7 @@ Studia un video o un webinar **nella lingua originale o con il doppiaggio**. Puo
 
 1. In **Chrome 116 o successivo** apri `chrome://extensions`, abilita **Modalità sviluppatore** e scegli **Carica estensione non pacchettizzata**. Seleziona la cartella di questo repository, quella che contiene `manifest.json`.
 2. Fissa l’icona del taccuino alla barra. Il clic avvia **Studio in lingua originale**, salvo che tu abbia salvato **Doppiaggio** come modalità d’avvio. Avere una chiave configurata non seleziona il doppiaggio. Un altro clic termina la sessione. La modalità appare nel pannello anche in pausa; **Ascolta l’originale** permette di cambiare sulla stessa scheda.
-3. Per fare domande inserisci la **chiave dell’assistente** nelle Opzioni. Solo se vuoi il doppiaggio, configura anche il servizio vocale e la lingua di destinazione. I ritardi si applicano subito; le altre opzioni dalla sessione successiva.
+3. In **Opzioni → Chiavi API**, scegli il servizio, dai un nome alla chiave e premi **Salva chiave**. Puoi conservarne più di una dello stesso servizio. Più sotto scegli la chiave e il modello per ogni attività, poi premi **Salva opzioni**. Le scelte valgono anche per la sessione in corso, in riproduzione o in pausa. Aggiornare una chiave già assegnata basta a sostituirla; eliminarla non attiva un’altra chiave al suo posto. Le chiavi e i modelli delle versioni precedenti vengono conservati.
 
 ## Se il video è già in italiano
 
@@ -14,7 +14,7 @@ Su una diretta scegli **Studia in lingua originale** all’inizio dell’ascolto
 
 - **Pausa / Riprendi** controlla il player quando accessibile. In una riunione senza player controllabile ferma l’ascolto locale; la riunione continua.
 - **Riascolta** riavvolge il video quando il tratto è ancora disponibile e si ferma al punto da cui sei partito. Su una diretta senza riavvolgimento mette in pausa l’ascolto e riproduce **il suono originale già conservato**, anche più volte. All’inizio della sessione avrai solo i secondi ascoltati fin lì. Alla ripresa, una sorgente senza DVR può essere già più avanti.
-- **Chiedi** mette in pausa. Solo a quel punto l’assistente trascrive il breve estratto audio e risponde nella lingua impostata. Le domande successive nella stessa pausa riusano quel testo. Dal menu dell’icona puoi anche farti leggere la risposta con lo stesso provider dell’assistente. Non servono chiavi o servizi di traduzione.
+- **Chiedi** mette in pausa. Il servizio di trascrizione riceve il breve estratto audio; l’assistente riceve il testo e risponde nella lingua impostata. Le domande successive nella stessa pausa riusano quel testo. Per la risposta scritta non serve il doppiaggio. Dal menu dell’icona puoi anche farti leggere la risposta: in originale Gemini e OpenAI usano la propria voce; con un assistente OpenRouter o fal.ai serve una chiave per il servizio vocale scelto.
 - Per i **soli appunti**, o per pausa e riascolto su un player già riavvolgibile, puoi usare direttamente il menu dell’icona senza avviare la cattura. Una diretta senza DVR non consente di recuperare l’audio precedente all’avvio dello studio.
 
 ## Se vuoi il doppiaggio
@@ -22,11 +22,23 @@ Su una diretta scegli **Studia in lingua originale** all’inizio dell’ascolto
 | Servizio vocale | Come funziona | Chiave |
 |---|---|---|
 | Gemini Live | Flusso bidirezionale di parlato, trascrizione originale e tradotta; risposta vocale alle domande tramite Gemini TTS. | [Google AI Studio](https://aistudio.google.com/apikey) con accesso ai modelli Live/TTS. |
-| OpenAI | Trascrive brevi segmenti con `gpt-4o-mini-transcribe`, traduce con `gpt-4o-mini` e legge con `gpt-4o-mini-tts`. | [OpenAI Platform](https://platform.openai.com/api-keys) con accesso alle tre API. |
+| OpenAI | Trascrive brevi segmenti con il servizio scelto, traduce con `gpt-4o-mini` e legge con il modello vocale selezionato. | [OpenAI Platform](https://platform.openai.com/api-keys); la trascrizione può avere una chiave distinta. |
 
-Per l’assistente puoi abbinare **OpenAI** o **Gemini** a ciascuno dei due servizi vocali. In **Opzioni → Modello di testo** premi **Mostra tutti** per vedere il catalogo del servizio con la chiave dell’assistente. Scrivendo anche solo `mini` o `flash` la lista si restringe subito. Scegli con un clic o con ↑/↓ e Invio, poi premi **Salva opzioni**. Puoi anche scrivere un ID a mano o lasciare il campo vuoto per il modello predefinito.
+Per **risposte e analisi** puoi usare OpenAI, Gemini, **OpenRouter** o **fal.ai**. In **Opzioni → Modello di testo**, premi **Mostra tutti** e cerca anche solo una parte dell’ID. Scegli con un clic o con ↑/↓ e Invio, oppure scrivi l’ID a mano. Con fal.ai l’endpoint è **`openrouter/router`**: nel campo del modello interno va, ad esempio, **`anthropic/claude-opus-5.5`**. La richiesta va a fal.ai con la tua chiave fal.ai; per consultare il catalogo pubblico di OpenRouter non viene inviata quella chiave.
+
+Per **trascrivere**, *Automatico* conserva il comportamento precedente: segue l’assistente in originale e il servizio vocale nel doppiaggio OpenAI. Puoi invece scegliere chiave e modello di OpenAI, Gemini, OpenRouter (catalogo speech-to-text) o fal.ai (`fal-ai/whisper` e `fal-ai/wizper`). Gemini Live fornisce già la propria trascrizione durante il doppiaggio.
 
 Il catalogo OpenAI comprende anche modelli che non supportano la chat. Per Gemini, i modelli che non supportano `generateContent` sono indicati nella lista. Disponibilità, quote e costi dipendono dal tuo account.
+
+## Collegare il passaggio a uno studio precedente
+
+In **Opzioni → Suggerimenti di studio · Jev**, attiva la funzione, scegli una [chiave TypeSafe](https://console.typesafe.ai/keys), il modello Jev e le fonti. Puoi includere la sessione in corso, sessioni precedenti, taccuini o un file di testo `.txt`/`.md` fino a 150 KB. I documenti importati restano deselezionati finché non li scegli. Salva: non occorre riaprire la scheda. In originale serve anche una chiave per trascrivere; nel doppiaggio si usa il testo già disponibile.
+
+Per esempio, se avevi chiesto *«Come organizzo i riferimenti con Zotero?»*, il pannello può riproporti la domanda quando il relatore finisce di mostrarlo. La ricerca locale sceglie fino a tre brevi estratti con termini in comune; Jev verifica se il collegamento è abbastanza specifico. Se non lo è, non appare nulla. Il suggerimento non mette in pausa:
+
+- **Provo a rispondere** salva la tua riflessione con la domanda, la fonte e il tempo visibile; la ritrovi anche in **Esporta tutto**.
+- **Fammi un esempio** mette in pausa su tua richiesta e chiede un esempio all’assistente configurato.
+- **Ora è chiaro** archivia come risolta una domanda riproposta. **Non ora** salta il suggerimento per questa sessione, senza registrare alcun giudizio sulla comprensione.
 
 ## Il taccuino
 
@@ -75,7 +87,7 @@ La prima domanda usa l’ultimo minuto **fino all’immagine in pausa**. Le doma
 
 Le chiavi e l’archivio restano nel profilo Chrome. Solo i servizi scelti ricevono i dati necessari alla traduzione, alle domande, alla sintesi o all’analisi che hai attivato. Gli spezzoni per il replay restano in memoria. Dettagli: [PRIVACY.md](PRIVACY.md).
 
-Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.4.0.zip`. Se aggiorni un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e archivio.
+Per eseguire i test locali (Node.js 22+): `node --test test/*.test.mjs`. `./build.sh` crea `dist/a-margine-v2.5.0.zip`. Se aggiorni il codice di un’installazione non pacchettizzata, ricarica **la stessa cartella** da `chrome://extensions` per mantenere impostazioni e archivio.
 
 ### Origine del codice
 

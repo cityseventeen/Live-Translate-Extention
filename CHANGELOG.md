@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [2.5.0] — 2027-01-01
+
+- Save multiple named keys per provider, select credentials and models by task, and change them while listening or paused. Existing voice and assistant assignments are preserved.
+- Added OpenRouter and fal.ai for text and transcription, with task-specific model catalogs. The fal text endpoint `openrouter/router` receives the selected inner model ID.
+- Optional Jev study suggestions connect a passage to selected earlier questions, notes and local text documents. Suggestions wait for the visible passage without pausing playback. Written reflections, their sources and timestamps are included in the offline archive.
+
 ## [2.4.0] — 2027-01-01
 
 - Save answered questions locally with their session and paused timestamp. Resume playback directly from the question form and revisit answers after playback or a restart.

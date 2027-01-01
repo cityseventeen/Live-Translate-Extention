@@ -1,6 +1,6 @@
 import { listSessions, readCues, deleteSession, cueText, readStudyArchive } from './transcripts.js';
 import { initNotebook } from './notebook-panel.js';
-import { downloadFile } from './study-notes.js';
+import { downloadFile, noteTime } from './study-notes.js';
 import { refreshInsights, renderInsights } from './insights-panel.js';
 import { refreshQuestions, renderQuestions } from './questions-panel.js';
 import { studyArchiveHtml } from './study-export.js';
@@ -53,7 +53,8 @@ function renderState(state = {}) {
   active = state;
   const original = state.mode === 'original';
   const mode = original ? 'Studio in originale' : 'Doppiaggio';
-  const status = state.paused ? `${mode} · In pausa` : state.status !== 'running' ? `${mode} · Avvio…` : mode;
+  const status = state.paused ? `${mode} · In pausa` : state.status === 'configuration' ? `${mode} · Verifica le Opzioni` :
+    state.status !== 'running' ? `${mode} · Avvio…` : mode;
   field('status').textContent = state.id ? `${status} · ${state.title}` : 'Per le domande e il riascolto di una diretta: clic destro sull’icona → Studia in lingua originale.';
   let sync = 'Pausa e riascolto dal player sono disponibili se la scheda consente il controllo.';
   if (state.id && original) {
@@ -75,12 +76,17 @@ function renderState(state = {}) {
   field('replay').textContent = state.id ? `Riascolta ${state.replaySeconds} s` : 'Riascolta';
   field('toggle').disabled = field('replay').disabled = false;
   field('switch-mode').hidden = !state.id;
+  field('retry-voice').hidden = state.status !== 'configuration';
   field('switch-mode').textContent = original ? 'Passa al doppiaggio' : 'Ascolta l’originale';
   renderInsights(state);
   renderQuestions(state);
-  field('ask-hint').textContent = original ? `La domanda mette in pausa l’ascolto. L’assistente trascrive su richiesta gli ultimi ${state.replaySeconds} s di audio originale disponibili.` :
-    state.id ? 'La domanda mette in pausa il player. La prima usa l’ultimo minuto visibile; le successive ampliano il contesto.' : 'Puoi chiedere spiegazioni anche nella lingua del video: serve soltanto la chiave dell’assistente.';
-  field('submit').disabled = !state.id || state.busy;
+  renderSuggestion(state.suggestions);
+  field('suggestion-example').disabled = !state.hasAssistant || state.busy;
+  field('suggestion-example').title = state.hasAssistant ? 'Mette in pausa e chiede un esempio all’assistente' : 'Scegli una chiave per le risposte nelle Opzioni';
+  field('ask-hint').textContent = state.id && !state.insights?.available ? 'Per fare domande scegli nelle Opzioni la chiave per le risposte e, in originale, quella per trascrivere. Sono utilizzabili appena salvi.' :
+    original ? `La domanda mette in pausa l’ascolto. Il servizio scelto trascrive su richiesta gli ultimi ${state.replaySeconds} s di audio originale disponibili.` :
+    state.id ? 'La domanda mette in pausa il player. La prima usa l’ultimo minuto visibile; le successive ampliano il contesto.' : 'Puoi scegliere i servizi per le risposte e la trascrizione nelle Opzioni.';
+  field('submit').disabled = !state.insights?.available || state.busy;
   field('resume-study').disabled = !state.id || !state.paused;
   for (const btn of document.querySelectorAll('.quick')) btn.disabled = field('submit').disabled;
   field('notice').textContent = state.notice || (state.busy ? 'L’assistente sta rispondendo…' : '');
@@ -125,7 +131,7 @@ async function refreshSessions(preferActive = false) {
   if (selector.value !== selected || !selected) await select(selector.value);
 }
 
-async function control(action, question) {
+async function control(action, question, suggestionId) {
   field('notice').textContent = '';
   try {
     const id = active.id;
@@ -134,17 +140,51 @@ async function control(action, question) {
       field('conversation').scrollTop = 0;
     }
     const tabId = active.tabId ?? (await chrome.tabs.query({ currentWindow: true, active: true }))[0]?.id;
-    const state = await background({ type: 'control', id, tabId, action, question });
+    const state = await background({ type: 'control', id, tabId, action, question, suggestionId });
     if (id !== active.id) return;
     renderState(state);
-    if (action === 'ask') field('question').value = '';
+    if (action === 'ask' && !suggestionId) field('question').value = '';
   } catch (error) { errorMessage(error); }
 }
 
+let displayedSuggestion;
+function renderSuggestion(suggestions) {
+  const item = suggestions?.item;
+  field('suggestions').hidden = !suggestions;
+  field('suggestion-status').textContent = item ? 'Questo passaggio potrebbe aiutarti. Puoi continuare ad ascoltare mentre scrivi.' : suggestions?.message || '';
+  field('suggestion-retry').hidden = !suggestions?.retry;
+  field('suggestion-item').hidden = !item;
+  if (displayedSuggestion === item?.id) return;
+  displayedSuggestion = item?.id;
+  field('reflection').hidden = true;
+  field('reflection-text').value = '';
+  field('suggestion-question').textContent = item?.question || '';
+  field('suggestion-source').textContent = item ? `${noteTime(item)} · Da: ${item.title} · ${item.location}` : '';
+}
+function respondToSuggestion(action, text) {
+  return sessionCommand('suggestion', { action, suggestionId: displayedSuggestion, text });
+}
+field('try-reflection').onclick = () => { field('reflection').hidden = false; field('reflection-text').focus(); };
+field('reflection').onsubmit = event => { event.preventDefault(); void respondToSuggestion('write', field('reflection-text').value); };
+field('suggestion-example').onclick = () => {
+  const item = active.suggestions?.item;
+  if (item) void control('ask', `Fammi un esempio concreto per rispondere: ${item.question}`.slice(0, 4000), item.id);
+};
+field('suggestion-clear').onclick = () => respondToSuggestion('clear');
+field('suggestion-dismiss').onclick = () => respondToSuggestion('dismiss');
+field('suggestion-retry').onclick = () => respondToSuggestion('retry');
+
 field('options').onclick = () => chrome.runtime.openOptionsPage();
 async function sessionCommand(type, fields = {}) {
-  try { renderState(await background({ type, id: active.id, ...fields })); }
-  catch (error) { renderState(active); errorMessage(error); }
+  const id = active.id;
+  try {
+    const result = await background({ type, id, ...fields });
+    if (type === 'switch-mode' || active.id === id) renderState(result);
+  } catch (error) {
+    renderState(active);
+    if (type === 'suggestion') field('suggestion-status').textContent = error.message;
+    else errorMessage(error);
+  }
 }
 field('switch-mode').onclick = async event => {
   const button = event.currentTarget;
@@ -152,6 +192,7 @@ field('switch-mode').onclick = async event => {
   try { await sessionCommand('switch-mode'); } finally { button.disabled = false; }
 };
 field('analyze').onclick = () => sessionCommand('analyze');
+field('retry-voice').onclick = () => sessionCommand('retry-voice');
 field('auto-analysis').onchange = event => sessionCommand('automatic-analysis', { enabled: event.target.checked });
 field('sessions').onchange = event => select(event.target.value).catch(errorMessage);
 field('toggle').onclick = () => control('toggle');

@@ -16,6 +16,21 @@
     <p id="status">Caricamento…</p><p id="sync" class="hint"></p>
     <div class="buttons"><button id="toggle" disabled>Pausa</button><button id="replay" disabled>Riascolta 15 s</button></div>
     <button id="switch-mode" type="button" hidden>Ascolta l’originale</button>
+    <button id="retry-voice" type="button" hidden>Riprova doppiaggio</button>
+  </section>
+  <section id="suggestions" class="card" aria-labelledby="suggestion-heading" hidden>
+    <h2 id="suggestion-heading">Collegamenti di studio · Jev</h2>
+    <p id="suggestion-status" role="status" class="hint"></p>
+    <button id="suggestion-retry" hidden>Riprova</button>
+    <div id="suggestion-item" hidden>
+      <p id="suggestion-question" aria-live="polite"></p><p id="suggestion-source" class="hint"></p>
+      <div class="buttons"><button id="try-reflection">Provo a rispondere</button><button id="suggestion-example">Fammi un esempio</button>
+        <button id="suggestion-clear">Ora è chiaro</button><button id="suggestion-dismiss">Non ora</button></div>
+      <form id="reflection" hidden><label for="reflection-text">La tua risposta</label>
+        <textarea id="reflection-text" rows="3" maxlength="4000" required></textarea>
+        <button>Salva la mia riflessione</button>
+      </form>
+    </div>
   </section>
   <section class="card" aria-labelledby="notebook">
     <h2 id="notebook">Taccuino</h2>

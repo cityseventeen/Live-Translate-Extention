@@ -1,5 +1,9 @@
-import { delayChoices, delayValue, fillDelaySelect, loadSettings } from './settings.js';
-import { resetModelPicker } from './model-picker.js';
+import { delayChoices, fillDelaySelect, loadSettings } from './settings.js';
+import { asrModels, defaultJevModel, editServices, falTranscribers, roleProviders, selectedProfile, serviceNames, voiceModels } from './service-settings.js';
+import { TEXT_MODELS } from './providers.js';
+import { initModelPicker } from './model-picker.js';
+import { initProfiles } from './profile-options.js';
+import { initSourceOptions } from './source-options.js';
 
 // BCP-47 codes supported by the Live Translate model.
 const LANGUAGES = [
@@ -27,119 +31,136 @@ const LANGUAGES = [
   ['zu', 'Zulu'],
 ];
 
-const apiKeyInput = document.getElementById('apiKey');
-const toggleKeyButton = document.getElementById('toggleKey');
-const testKeyButton = document.getElementById('testKey');
-const testResultEl = document.getElementById('testResult');
-const targetLanguageSelect = document.getElementById('targetLanguage');
-const bufferModeSelect = document.getElementById('bufferMode');
-const echoCheckbox = document.getElementById('echoTargetLanguage');
-const savedNote = document.getElementById('savedNote');
-
-for (const [code, name] of LANGUAGES) {
-  const opt = document.createElement('option');
-  opt.value = code;
-  opt.textContent = `${name} (${code})`;
-  targetLanguageSelect.appendChild(opt);
-}
-
 const field = id => document.getElementById(id);
-let settings;
-let assistantProvider;
-
-function showProvider() {
-  field('geminiSettings').hidden = field('provider').value !== 'gemini';
-  field('openaiSettings').hidden = field('provider').value !== 'openai';
+const settings = await loadSettings();
+const refreshProfiles = initProfiles();
+let draft = structuredClone(settings.services);
+const pending = new Map();
+const owners = { assistant: 'assistantProvider', asr: 'asrProvider', voice: 'provider' };
+const providerFor = role => role === 'jev' ? 'jev' : draft[`${role}Provider`];
+const pickers = {};
+for (const [role, id] of Object.entries({ assistant: 'modelPicker', asr: 'asrPicker', jev: 'jevPicker' })) {
+  pickers[role] = initModelPicker(field(id), role);
 }
-
-function saveAssistantFields() {
-  settings.assistantKeys[assistantProvider] = field('assistantKey').value.trim();
-  settings.assistantModels[assistantProvider] = field('assistantModel').value.trim();
+for (const role of ['assistant', 'asr']) {
+  const options = roleProviders[role].map(id => new Option(serviceNames[id], id));
+  if (role === 'asr') options.unshift(new Option('Automatico · segue la modalità', 'auto'));
+  field(owners[role]).replaceChildren(...options);
 }
-
-function showAssistant() {
-  assistantProvider = field('assistantProvider').value;
-  field('assistantKey').value = settings.assistantKeys[assistantProvider] || '';
-  field('assistantModel').value = settings.assistantModels[assistantProvider] || '';
-  resetModelPicker();
-}
-
-field('provider').addEventListener('change', showProvider);
-field('assistantProvider').addEventListener('change', () => { saveAssistantFields(); showAssistant(); });
-
-toggleKeyButton.addEventListener('click', () => {
-  apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
-});
-
-function setTestResult(text, cls) {
-  testResultEl.textContent = text;
-  testResultEl.className = `test-result ${cls}`;
-}
-
-testKeyButton.addEventListener('click', async () => {
-  const key = apiKeyInput.value.trim();
-  if (!key) {
-    setTestResult('Inserisci prima la chiave Google.', 'warn');
-    return;
-  }
-  setTestResult('Verifica…', 'pending');
-  testKeyButton.disabled = true;
-  try {
-    const res = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',
-      { signal: AbortSignal.timeout(8000), headers: { 'x-goog-api-key': key }, redirect: 'error' }
-    );
-    if (res.ok) {
-      setTestResult('Google accetta la chiave.', 'ok');
-    } else if (res.status === 400 || res.status === 401 || res.status === 403) {
-      setTestResult(`Chiave rifiutata (HTTP ${res.status}).`, 'err');
-    } else {
-      setTestResult(`Google: HTTP ${res.status}.`, 'err');
-    }
-  } catch (e) {
-    setTestResult('Impossibile contattare Google.', 'err');
-  } finally {
-    testKeyButton.disabled = false;
-  }
-});
-
-field('settings').addEventListener('submit', async event => {
-  event.preventDefault();
-  saveAssistantFields();
-  try {
-    const editedDelays = {};
-    for (const key of Object.keys(delayChoices)) {
-      const seconds = Number(field(key).value);
-      if (seconds !== settings[key]) editedDelays[key] = seconds;
-    }
-    await chrome.storage.local.set({
-      startMode: field('startMode').value,
-      provider: field('provider').value, apiKey: apiKeyInput.value.trim(), openaiKey: field('openaiKey').value.trim(),
-      targetLanguageCode: targetLanguageSelect.value, echoTargetLanguage: echoCheckbox.checked, bufferMode: bufferModeSelect.value,
-      ...editedDelays, replaySeconds: Number(field('replaySeconds').value),
-      assistantProvider, assistantKeys: settings.assistantKeys, assistantModels: settings.assistantModels,
-    });
-    savedNote.textContent = 'Salvato. I ritardi si applicano subito; le altre opzioni dalla prossima sessione.';
-  } catch (error) {
-    savedNote.textContent = error.message;
-  }
-});
-
-settings = await loadSettings();
+field('targetLanguage').replaceChildren(...LANGUAGES.map(([code, name]) => new Option(`${name} (${code})`, code)));
 for (const key of Object.keys(delayChoices)) fillDelaySelect(field(key));
+const general = ['startMode', 'targetLanguageCode', 'echoTargetLanguage', 'bufferMode', 'delaySeconds', 'studyDelaySeconds', 'replaySeconds'];
+const control = key => field(key === 'targetLanguageCode' ? 'targetLanguage' : key);
+function valueOf(key) {
+  const input = control(key);
+  if (input.type === 'checkbox') return input.checked;
+  return typeof settings[key] === 'number' ? Number(input.value) : input.value;
+}
+function showValue(key, value) {
+  const input = control(key);
+  if (input.type === 'checkbox') input.checked = value;
+  else input.value = value;
+}
+for (const key of general) showValue(key, settings[key]);
+
+function stage(id, edit) {
+  pending.set(id, edit);
+  edit(draft);
+  field('savedNote').textContent = 'Modifiche da salvare.';
+}
+const renderSources = initSourceOptions(value => draft.jevSources.includes(value), (value, checked) => {
+  stage(`source:${value}`, config => {
+    const selected = new Set(config.jevSources);
+    if (checked) selected.add(value); else selected.delete(value);
+    config.jevSources = [...selected];
+  });
+});
+
+function renderServices() {
+  for (const [role, id] of Object.entries(owners)) field(id).value = providerFor(role);
+  field('jevEnabled').checked = draft.jevEnabled;
+  field('asrSettings').hidden = draft.asrProvider === 'auto';
+  field('falRouter').hidden = draft.assistantProvider !== 'fal';
+  for (const role of Object.keys(roleProviders)) {
+    const provider = providerFor(role);
+    const profile = selectedProfile(draft, role, provider);
+    const select = field(`${role}Key`);
+    select.replaceChildren(new Option('Nessuna chiave', ''), ...draft.keys.filter(p => p.provider === provider).map(p => new Option(p.name, p.id)));
+    select.value = profile?.id || '';
+    const model = field(`${role}Model`);
+    if (role === 'voice') {
+      const ids = voiceModels[provider];
+      model.replaceChildren(...ids.map(id => new Option(id, id)));
+      model.value = draft.voiceModels[provider] || ids[0];
+    } else {
+      model.value = role === 'jev' ? draft.jevModel : draft[`${role}Models`][provider] || '';
+      const fallback = role === 'jev' ? defaultJevModel : (role === 'asr' ? asrModels : TEXT_MODELS)[provider];
+      pickers[role](provider, profile?.key || '', fallback);
+    }
+  }
+  renderSources();
+}
+function refresh(config) {
+  draft = structuredClone(config);
+  for (const edit of pending.values()) edit(draft);
+  refreshProfiles(config);
+  renderServices();
+}
+for (const [role, id] of Object.entries(owners)) {
+  field(id).onchange = event => {
+    const value = event.target.value;
+    stage(id, config => { config[`${role}Provider`] = value; });
+    renderServices();
+  };
+}
+for (const role of Object.keys(roleProviders)) {
+  field(`${role}Key`).onchange = event => {
+    const provider = providerFor(role), id = event.target.value;
+    stage(`key:${role}:${provider}`, config => {
+      config.selections[role][provider] = config.keys.some(p => p.provider === provider && p.id === id) ? id : '';
+    });
+    renderServices();
+  };
+  const rememberModel = event => {
+    const provider = providerFor(role), model = event.target.value.trim();
+    stage(`model:${role}:${provider}`, config => {
+      if (role === 'jev') config.jevModel = model;
+      else config[`${role}Models`][provider] = model;
+    });
+  };
+  field(`${role}Model`).addEventListener(role === 'voice' ? 'change' : 'input', rememberModel);
+}
+field('jevEnabled').onchange = event => {
+  const enabled = event.target.checked;
+  stage('jevEnabled', config => { config.jevEnabled = enabled; });
+};
+field('settings').onsubmit = async event => {
+  event.preventDefault();
+  const changes = new Map(pending);
+  const preferences = Object.fromEntries(general.map(key => [key, valueOf(key)]).filter(([key, value]) => value !== settings[key]));
+  const button = field('settings').querySelector('button.btn-primary');
+  button.disabled = true;
+  try {
+    const saved = await editServices(config => {
+      for (const edit of changes.values()) edit(config);
+      if (config.asrProvider === 'fal' && config.asrModels.fal && !falTranscribers.includes(config.asrModels.fal)) {
+        throw new Error('Scegli un modello dal catalogo di trascrizione fal.ai.');
+      }
+    }, preferences);
+    for (const [key, change] of changes) if (pending.get(key) === change) pending.delete(key);
+    Object.assign(settings, preferences);
+    refresh(saved);
+    field('savedNote').textContent = pending.size ? 'Ci sono altre modifiche da salvare.' : 'Salvato. Le scelte sono attive anche nella sessione in corso.';
+  } catch (error) { field('savedNote').textContent = error.message; }
+  finally { button.disabled = false; }
+};
 chrome.storage.local.onChanged.addListener(changes => {
-  for (const key of Object.keys(delayChoices)) {
+  for (const key of general) {
     if (!changes[key]) continue;
-    const next = delayValue(key, changes[key].newValue);
-    // Keep an unsaved choice if the sidebar updates a delay while this form is open.
-    if (Number(field(key).value) === settings[key]) field(key).value = next;
+    const next = changes[key].newValue;
+    if (valueOf(key) === settings[key]) showValue(key, next);
     settings[key] = next;
   }
+  if (changes.services?.newValue) refresh(changes.services.newValue);
 });
-for (const id of ['startMode', 'provider', 'apiKey', 'openaiKey', 'bufferMode', 'delaySeconds', 'studyDelaySeconds', 'replaySeconds', 'assistantProvider']) {
-  field(id).value = settings[id];
-}
-targetLanguageSelect.value = settings.targetLanguageCode;
-echoCheckbox.checked = settings.echoTargetLanguage;
-showProvider();
-showAssistant();
+refresh(settings.services);

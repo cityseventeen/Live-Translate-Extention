@@ -16,12 +16,13 @@ function findingsArticle(row) {
 
 function sessionSection(session, number) {
   const parts = [`<section id="sessione-${number}"><h2>${escapeHtml(session.title)}</h2>`];
-  const metadata = [session.startedAt != null && new Date(session.startedAt).toLocaleString('it-IT'), session.provider, session.language];
+  const metadata = [session.startedAt != null && new Date(session.startedAt).toLocaleString('it-IT'),
+    session.provider && `Servizio all’avvio: ${session.provider}`, session.language && `Lingua all’avvio: ${session.language}`];
   parts.push(`<p>${metadata.filter(Boolean).map(escapeHtml).join(' · ')}</p>`);
   if (session.questions.length) {
     parts.push('<h3>Domande e risposte</h3>');
     for (const turn of session.questions.sort((a, b) => a.index - b.index)) {
-      parts.push(`<article><h4>${escapeHtml(turn.question)}</h4><small>${questionContext(turn)}</small><p>${escapeHtml(turn.answer)}</p></article>`);
+      parts.push(`<article><h4>${escapeHtml(turn.question)}</h4><small>${escapeHtml(questionContext(turn))}</small><p>${escapeHtml(turn.answer)}</p></article>`);
     }
   }
   if (session.insights.length) {
@@ -66,6 +67,12 @@ export function studyArchiveHtml(archive) {
       parts.push(`<h3>${escapeHtml(notes[0].title)}</h3>`);
       for (const note of notes.sort((a, b) => a.time - b.time || a.createdAt - b.createdAt)) parts.push(noteArticle(note, 'h4'));
     }
+    parts.push('</section>');
+  }
+  if (archive.materials?.length) {
+    links.push('<li><a href="#materiali">Materiali di studio</a></li>');
+    parts.push('<section id="materiali"><h2>Materiali di studio</h2>');
+    for (const doc of archive.materials) parts.push(`<article><h3>${escapeHtml(doc.title)}</h3><p>${escapeHtml(doc.text)}</p></article>`);
     parts.push('</section>');
   }
   if (links.length) parts.unshift(`<nav aria-label="Indice"><ul>${links.join('\n')}</ul></nav>`);

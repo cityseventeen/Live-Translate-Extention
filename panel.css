@@ -34,3 +34,5 @@ textarea { width: 100%; resize: vertical; }
 .scroll-output:empty { display: none; }
 #live-topic { max-height: 4.5em; }
 #ask, #question-source, #conversation:not(:empty), #insight-results { margin-bottom: 8px; }
+#suggestion-question { overflow-wrap: anywhere; white-space: pre-wrap; max-height: 10rem; overflow: auto; }
+#reflection { margin-top: 10px; }

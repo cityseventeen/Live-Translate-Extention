@@ -1,3 +1,5 @@
+import { serviceConfig, sessionServices } from './service-settings.js';
+
 // Keep the 1.x key names so that existing installations retain their settings.
 export const defaults = {
   startMode: 'original',
@@ -13,6 +15,7 @@ export const defaults = {
   assistantProvider: 'openai',
   assistantKeys: {},
   assistantModels: {},
+  services: null,
 };
 
 export const delayChoices = { delaySeconds: [0, 2, 5, 8, 12, 15], studyDelaySeconds: [0, 5, 10, 15] };
@@ -41,7 +44,14 @@ export async function loadSettings() {
   }
   for (const key of Object.keys(delayChoices)) settings[key] = delayValue(key, settings[key]);
   if (![5, 15, 30].includes(settings.replaySeconds)) settings.replaySeconds = defaults.replaySeconds;
+  settings.services = serviceConfig(settings);
   return settings;
+}
+
+export function sessionSettings(saved, mode = saved.startMode) {
+  const { targetLanguageCode, echoTargetLanguage, delaySeconds, studyDelaySeconds, replaySeconds, bufferMode } = saved;
+  return { mode, targetLanguageCode, echoTargetLanguage, delaySeconds, studyDelaySeconds, replaySeconds, bufferMode,
+    ...sessionServices(saved.services, mode) };
 }
 
 export function presentationDelay(settings, mode) {

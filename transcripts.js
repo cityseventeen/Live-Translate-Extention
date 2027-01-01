@@ -6,7 +6,7 @@ function openDatabase() {
   if (!database) {
     database = new Promise((resolve, reject) => {
       // The database name is also the upgrade path for Live Translate 2.0.
-      const request = indexedDB.open('live-translate-history', 4);
+      const request = indexedDB.open('live-translate-history', 5);
       request.onupgradeneeded = ({ oldVersion }) => {
         const db = request.result;
         if (oldVersion < 1) {
@@ -20,6 +20,12 @@ function openDatabase() {
           insights.createIndex('session', 'sessionId');
         }
         if (oldVersion < 4) db.createObjectStore('questions', { keyPath: ['sessionId', 'index'] });
+        if (oldVersion < 5) {
+          const notes = request.transaction.objectStore('notes');
+          notes.createIndex('source', 'sourceKey');
+          notes.createIndex('session', 'sessionId');
+          db.createObjectStore('materials', { keyPath: 'id' });
+        }
       };
       request.onsuccess = () => {
         const db = request.result;
@@ -136,13 +142,56 @@ export function listQuestions() {
   return run('questions', 'readonly', tx => tx.objectStore('questions').getAll());
 }
 
+export function resolveQuestion(sessionId, index) {
+  return run('questions', 'readwrite', tx => {
+    const store = tx.objectStore('questions');
+    const read = store.get([sessionId, index]);
+    read.onsuccess = () => { if (read.result) store.put({ ...read.result, resolved: true }); };
+  });
+}
+
 export function deleteQuestions(sessionId) {
   return run('questions', 'readwrite', tx => tx.objectStore('questions').delete(sessionRange(sessionId)));
 }
 
+export function addMaterial(material) {
+  return run('materials', 'readwrite', tx => tx.objectStore('materials').add(material));
+}
+
+export function deleteMaterial(id) {
+  return run('materials', 'readwrite', tx => tx.objectStore('materials').delete(id));
+}
+
+export function listMaterials() {
+  return run('materials', 'readonly', tx => tx.objectStore('materials').getAll());
+}
+
+// Read only the selected study sources. In particular, matching a passage
+// never needs the archive of every transcript or every imported document.
+export async function readSuggestionSources(selection, currentId) {
+  const result = { questions: [], notes: [], materials: [] };
+  await run(Object.keys(result), 'readonly', tx => {
+    function collect(name, request) {
+      request.onsuccess = () => { for (const row of request.result) result[name].push(row); };
+    }
+    for (const value of new Set(selection)) {
+      const id = value === 'current' ? currentId : value.slice(value.indexOf(':') + 1);
+      if (value === 'current' || value.startsWith('session:')) {
+        collect('questions', tx.objectStore('questions').getAll(sessionRange(id)));
+        collect('notes', tx.objectStore('notes').index('session').getAll(id));
+      } else if (value.startsWith('notebook:')) {
+        collect('notes', tx.objectStore('notes').index('source').getAll(id));
+      } else if (value.startsWith('document:')) {
+        collect('materials', tx.objectStore('materials').getAll(id));
+      }
+    }
+  });
+  return result;
+}
+
 export async function readStudyArchive() {
   // One snapshot, even when another answer or transcript is being committed.
-  const stores = ['sessions', 'notes', 'questions', 'insights', 'cues'];
+  const stores = ['sessions', 'notes', 'questions', 'insights', 'cues', 'materials'];
   const archive = {};
   await run(stores, 'readonly', tx => {
     for (const name of stores) {

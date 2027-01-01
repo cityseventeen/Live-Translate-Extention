@@ -1,9 +1,10 @@
-import { delayChoices, loadDelays, loadSettings, presentationDelay, translationKey } from './settings.js';
+import { defaults, loadSettings, presentationDelay, sessionSettings, translationKey } from './settings.js';
 import { addNote, deleteNote, editNote, getNote, readContext } from './transcripts.js';
 import { makeStudyNote, noteTags, noteTime, youtubeTimestampUrl } from './study-notes.js';
 
 const OFFSCREEN = chrome.runtime.getURL('offscreen.html');
 const PANEL = chrome.runtime.getURL('panel.html');
+const OPTIONS = chrome.runtime.getURL('options.html');
 const MENU = {
   original: 'Studia in lingua originale', mark: 'Segna qui', panel: 'Apri taccuino e trascrizioni',
   toggle: 'Pausa / Riprendi', replay: 'Riascolta gli ultimi secondi', more: 'Doppiaggio e domande vocali',
@@ -77,6 +78,7 @@ async function markMoment(tabId) {
   const sameTab = item && item.tabId === tabId;
   const clock = sameTab && page?.visible == null ? await offscreen('note-clock', item.id) : null;
   const note = makeStudyNote(tabId, page, clock);
+  if (sameTab) note.sessionId = item.id;
   const epoch = note.clock === 'media' ? page.epoch : clock.epoch;
   if (sameTab && item.mode !== 'original' && epoch && (note.clock === 'session' || page.sessionId === item.id)) {
     const cues = await readContext(item.id, epoch, note.time, 30);
@@ -113,16 +115,7 @@ function initialMedia() {
 }
 
 async function start(tab, previous, mode) {
-  const settings = await loadSettings();
-  settings.mode = mode || settings.startMode;
-  if (settings.mode === 'translation' && !translationKey(settings)) {
-    await chrome.runtime.openOptionsPage();
-    return;
-  }
-  settings.assistantKey = settings.assistantKeys[settings.assistantProvider] || '';
-  settings.assistantModel = settings.assistantModels[settings.assistantProvider] || '';
-  delete settings.assistantKeys;
-  delete settings.assistantModels;
+  const settings = sessionSettings(await loadSettings(), mode);
   if (previous) await stop(previous);
   // Stream IDs are short-lived. Obtain one after any previous transcript drain.
   const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
@@ -138,6 +131,7 @@ async function start(tab, previous, mode) {
     await offscreen('start', item.id, { ...item, settings, streamId, media });
     await badge(tab.id, 'ON', settings.mode === 'original' ? 'A margine — studio in originale · clic per terminare' : 'A margine — doppiaggio · clic per terminare');
     await panelEvent({ type: 'sessions' });
+    if (settings.mode === 'translation' && !translationKey(settings)) await chrome.runtime.openOptionsPage();
   } catch (error) {
     await stop(item, error.message);
   }
@@ -172,7 +166,7 @@ chrome.action.onClicked.addListener(tab => {
   }).catch(error => problem(tab.id, error.message));
 });
 
-async function control(item, action, question, spoken) {
+async function control(item, action, question, spoken, suggestionId) {
   if (!['toggle', 'resume', 'replay', 'ask'].includes(action)) throw new Error('Comando sconosciuto.');
   if (action === 'ask' && (!question?.trim() || question.length > 4000)) throw new Error('Scrivi una domanda (massimo 4000 caratteri).');
   if (item.mode === 'original' && action === 'replay') {
@@ -181,7 +175,7 @@ async function control(item, action, question, spoken) {
   }
   const reply = await tabMessage(item, { type: 'control', action: ['replay', 'ask'].includes(action) ? 'pause' : action });
   if (reply?.error) throw new Error(reply.error);
-  return offscreen('control', item.id, { action, media: reply?.media, question, spoken: !!spoken });
+  return offscreen('control', item.id, { action, media: reply?.media, question, spoken: !!spoken, suggestionId });
 }
 
 async function withoutCapture(tabId, action) {
@@ -231,17 +225,21 @@ chrome.tabs.onRemoved.addListener(tabId => {
   });
 });
 
+async function configureActive() {
+  const item = await active();
+  if (!item) return;
+  const settings = sessionSettings(await loadSettings(), item.mode);
+  const delaySeconds = presentationDelay(settings, item.mode);
+  const retime = delaySeconds !== item.delaySeconds;
+  const updated = { ...item, delaySeconds, replaySeconds: settings.replaySeconds };
+  const media = retime ? await attach(updated) : undefined;
+  await offscreen('configure', item.id, { settings, media, retime });
+  if (retime || item.replaySeconds !== settings.replaySeconds) await chrome.storage.session.set({ active: updated });
+}
+
 chrome.storage.local.onChanged.addListener(changes => {
-  if (!Object.keys(delayChoices).some(key => key in changes)) return;
-  serialize(async () => {
-    const item = await active();
-    if (!item) return;
-    const delays = await loadDelays();
-    item.delaySeconds = presentationDelay(delays, item.mode);
-    await chrome.storage.session.set({ active: item });
-    const media = await attach(item);
-    await offscreen('delays', item.id, { delays, media });
-  }).catch(error => panelEvent({ type: 'notice', text: `Impossibile aggiornare il ritardo in corso: ${error.message}` }));
+  if (!Object.keys(changes).some(key => key !== 'startMode' && Object.hasOwn(defaults, key))) return;
+  serialize(configureActive).catch(error => panelEvent({ type: 'notice', text: `Impossibile aggiornare la sessione: ${error.message}` }));
 });
 
 chrome.tabs.onUpdated.addListener((tabId, change) => {
@@ -257,6 +255,7 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
 });
 
 async function receive(message, sender) {
+  if (sender.url === OPTIONS && message.type === 'apply-settings') return serialize(configureActive);
   if (sender.url === PANEL) {
     switch (message.type) {
       case 'state': return serialize(panelState);
@@ -285,11 +284,13 @@ async function receive(message, sender) {
       return {};
     }
     if (!item || item.id !== message.id) throw new Error('Avvia una sessione di studio sulla scheda.');
+    if (message.type === 'retry-voice') return offscreen('retry-voice', item.id);
+    if (message.type === 'suggestion') return offscreen('suggestion', item.id, { action: message.action, suggestionId: message.suggestionId, text: message.text });
     if (message.type === 'analyze' || message.type === 'automatic-analysis') {
       const media = await tabMessage(item, { type: 'snapshot' });
       return offscreen(message.type, item.id, { enabled: message.enabled === true, media });
     }
-    return control(item, message.action, message.question, false);
+    return control(item, message.action, message.question, false, message.suggestionId);
   }
   const item = await active();
   if (sender.url !== OFFSCREEN || !item || item.id !== message.id || item.tabId !== message.tabId) return;
@@ -298,7 +299,10 @@ async function receive(message, sender) {
       return serialize(() => stop(item, message.type === 'error' ? message.text : ''));
     case 'caption':
       return tabMessage(item, { type: 'caption', input: message.input, output: message.output });
+    case 'suggestion-ready':
+      return tabMessage(item, { type: 'suggestion-ready' });
     case 'status':
+      if (message.state === 'running') await badge(item.tabId, 'ON', `A margine — ${item.mode === 'original' ? 'studio in originale' : 'doppiaggio'} · clic per terminare`);
       return tabMessage(item, { type: 'status', state: message.state });
     case 'notice':
       return problem(item.tabId, message.text, item);

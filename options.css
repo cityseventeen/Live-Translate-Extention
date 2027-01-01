@@ -132,7 +132,7 @@ input:focus, select:focus { border-color: var(--accent); }
 
 .key-row input { flex: 1; min-width: 0; }
 
-#modelList {
+.model-results [role="listbox"] {
   list-style: none;
   margin: 4px 0 0;
   padding: 3px;
@@ -143,9 +143,13 @@ input:focus, select:focus { border-color: var(--accent); }
   border-radius: 8px;
   background: var(--input-bg);
 }
-#modelList li { padding: 5px 9px; font-size: 14px; overflow-wrap: anywhere; cursor: pointer; }
-#modelList li:not([aria-disabled]):hover, #modelList [aria-selected="true"] { background: var(--accent-hover); color: white; }
-#modelList [aria-disabled="true"] { color: var(--text-dim); cursor: default; }
+.model-results li { padding: 5px 9px; font-size: 14px; overflow-wrap: anywhere; cursor: pointer; }
+.model-results li:not([aria-disabled]):hover, .model-results [aria-selected="true"] { background: var(--accent-hover); color: white; }
+.model-results [aria-disabled="true"] { color: var(--text-dim); cursor: default; }
+fieldset { margin: 12px 0; border: 1px solid var(--border); border-radius: 8px; }
+#jevSources { max-height: 14rem; overflow: auto; }
+#jevSources div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; overflow-wrap: anywhere; }
+#profiles .hint, .checkbox + .hint { margin-bottom: 12px; }
 
 .btn-icon {
   flex: none;

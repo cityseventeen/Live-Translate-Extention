@@ -34,12 +34,12 @@ export const refreshInsights = archive.refresh;
 export function renderInsights(state) {
   const info = state.insights;
   field('analyze').disabled = !info?.available || info.busy;
-  field('auto-analysis').disabled = !info?.available;
+  field('auto-analysis').disabled = !info?.available && !info?.automatic;
   field('auto-analysis').checked = !!info?.automatic;
   field('live-topic').hidden = !info?.currentTopic;
   field('live-topic').textContent = info?.currentTopic ? `Nel passaggio che stai guardando: ${info.currentTopic}` : '';
   status.textContent = info?.message || (!state.id ? 'Avvia una sessione per analizzare il parlato.' :
-    !info?.available ? 'Serve la chiave dell’assistente. Impostala nelle opzioni e riavvia la sessione.' :
+    !info?.available ? 'Seleziona nelle Opzioni una chiave per le risposte e, in originale, una per trascrivere.' :
     info.automatic ? 'Analisi automatica attiva.' : 'Analisi automatica spenta.');
   archive.setSession(state).catch(error => { status.textContent = error.message; });
 }

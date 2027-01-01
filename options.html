@@ -11,11 +11,27 @@
   <header><img class="logo" src="icons/icon128.png" alt="" width="52" height="52"><div>
     <h1>A margine</h1><p class="subtitle">Studia video e dirette</p>
   </div></header>
+  <form id="profiles" class="card">
+    <h2>Chiavi API</h2>
+    <p class="hint">Puoi salvare più chiavi dello stesso servizio. La prima viene selezionata per le attività senza assegnazione; qui sotto puoi cambiarla. Salvare una chiave non attiva Jev. Le chiavi restano in questo profilo Chrome.</p>
+    <section><label for="profileId">Chiave da modificare</label><select id="profileId"></select></section>
+    <section><label for="profileProvider">Servizio della chiave</label><select id="profileProvider"></select></section>
+    <section><label for="profileName">Nome per riconoscerla</label><input id="profileName" type="text" maxlength="80" placeholder="Es. OpenRouter personale" required></section>
+    <section><label for="profileSecret">Chiave API</label><div class="key-row">
+      <input id="profileSecret" type="password" autocomplete="off" spellcheck="false" required>
+      <button id="toggleKey" type="button" class="btn-secondary">Mostra</button>
+      <button id="testKey" type="button" class="btn-secondary">Verifica</button></div>
+      <p id="testResult" class="test-result" role="status"></p>
+      <p class="hint"><a id="createKey" target="_blank" rel="noopener noreferrer">Ottieni una chiave</a></p>
+    </section>
+    <div class="actions"><button class="btn-primary">Salva chiave</button><button type="button" class="btn-secondary" id="deleteProfile" disabled>Elimina chiave</button></div>
+    <p id="profileStatus" role="status" class="hint"></p>
+  </form>
   <form id="settings">
     <div class="card">
       <label for="startMode">Cosa avvia il clic sull’icona?</label>
       <select id="startMode"><option value="original">Studio in lingua originale</option><option value="translation">Doppiaggio</option></select>
-      <p class="hint">In originale ascolti e riascolti il suono della scheda senza chiavi. La chiave dell’assistente serve per le domande e per analizzare argomenti e riferimenti.</p>
+      <p class="hint">In originale ascolti e riascolti senza chiavi. Puoi aggiungere le funzioni IA anche a sessione già avviata.</p>
     </div>
     <div class="card">
       <h2>Traduzione vocale</h2>
@@ -23,19 +39,8 @@
         <label for="provider">Servizio</label>
         <select id="provider"><option value="gemini">Google Gemini Live</option><option value="openai">OpenAI — trascrizione, traduzione e voce</option></select>
       </section>
-      <section id="geminiSettings">
-        <label for="apiKey">Chiave Google AI Studio</label>
-        <div class="key-row"><input id="apiKey" type="password" autocomplete="off" spellcheck="false">
-          <button id="toggleKey" type="button" class="btn-icon" aria-label="Mostra o nascondi la chiave Google">👁</button>
-          <button id="testKey" type="button" class="btn-secondary">Verifica</button></div>
-        <p id="testResult" class="test-result" role="status"></p>
-        <p class="hint"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Crea una chiave Google</a> con accesso a Gemini Live. Per ascoltare le risposte serve anche l’accesso a Gemini TTS.</p>
-      </section>
-      <section id="openaiSettings" hidden>
-        <label for="openaiKey">Chiave OpenAI per trascrizione, traduzione e sintesi vocale</label>
-        <input id="openaiKey" type="password" autocomplete="off" spellcheck="false">
-        <p class="hint"><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Crea una chiave OpenAI</a> con credito API. L’audio viene tradotto a brevi segmenti.</p>
-      </section>
+      <section><label for="voiceKey">Chiave per il doppiaggio</label><select id="voiceKey"></select></section>
+      <section><label for="voiceModel">Modello vocale</label><select id="voiceModel"></select></section>
       <section><label for="targetLanguage">Lingua della traduzione e delle risposte</label><select id="targetLanguage"></select></section>
       <section><label class="checkbox"><input id="echoTargetLanguage" type="checkbox">Leggi anche il parlato già nella lingua scelta</label></section>
     </div>
@@ -57,12 +62,25 @@
       </section>
     </div>
     <div class="card">
+      <h2>Trascrizione del parlato</h2>
+      <section><label for="asrProvider">Servizio di trascrizione</label><select id="asrProvider"></select>
+        <p class="hint">In automatico usi la chiave dell’assistente in originale e quella vocale nel doppiaggio OpenAI. Gemini Live trascrive sempre nel proprio flusso.</p></section>
+      <div id="asrSettings" hidden>
+        <section><label for="asrKey">Chiave per trascrivere</label><select id="asrKey"></select></section>
+        <section id="asrPicker"><label for="asrModel">Modello di trascrizione</label>
+          <div class="key-row"><input id="asrModel" type="text" spellcheck="false" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="asrList">
+            <button type="button" class="btn-secondary" aria-controls="asrList">Mostra tutti</button></div>
+          <div class="model-results" hidden><p class="hint" role="status"></p><ul id="asrList" role="listbox" aria-label="Modelli di trascrizione" hidden></ul></div>
+        </section>
+      </div>
+    </div>
+    <div class="card">
       <h2>Domande e analisi del parlato</h2>
       <section><label for="assistantProvider">Servizio per gli approfondimenti</label>
-        <select id="assistantProvider"><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select>
+        <select id="assistantProvider"></select>
       </section>
-      <section><label for="assistantKey">Chiave separata dell’assistente (facoltativa)</label>
-        <input id="assistantKey" type="password" autocomplete="off" spellcheck="false">
+      <section><label for="assistantKey">Chiave per le risposte e l’analisi</label>
+        <select id="assistantKey"></select>
       </section>
       <section id="modelPicker"><label for="assistantModel">Modello di testo (facoltativo)</label>
         <div class="key-row">
@@ -70,14 +88,32 @@
                  aria-autocomplete="list" aria-expanded="false" aria-controls="modelList" aria-describedby="modelHint">
           <button id="showModels" type="button" class="btn-secondary" aria-controls="modelList">Mostra tutti</button>
         </div>
-        <div id="modelResults" hidden>
+        <div id="modelResults" class="model-results" hidden>
           <p id="modelStatus" class="hint" role="status"></p>
           <ul id="modelList" role="listbox" aria-label="Modelli suggeriti" hidden></ul>
         </div>
         <p id="modelHint" class="hint">Scrivi parte del nome per filtrare. Scegli un modello di chat con un clic o con le frecce e Invio. Lascia vuoto per usare il predefinito.</p>
-        <p class="hint">In originale l’assistente riceve audio quando fai una domanda, chiedi un’analisi o attivi l’analisi automatica della sessione. Nel doppiaggio usa la trascrizione già disponibile. Si applicano le tariffe dei servizi utilizzati.</p>
+        <p class="hint" id="falRouter" hidden>Endpoint fal.ai: <code>openrouter/router</code>. Qui scegli il modello interno, ad esempio <code>anthropic/claude-opus-5.5</code>. La richiesta usa la tua chiave fal.ai.</p>
       </section>
-      <div class="actions"><button class="btn-primary">Salva opzioni</button><span id="savedNote" role="status"></span></div>
+    </div>
+    <div class="card">
+      <h2>Suggerimenti di studio · Jev</h2>
+      <label class="checkbox"><input id="jevEnabled" type="checkbox">Attiva i suggerimenti durante l’ascolto</label>
+      <p class="hint">Jev confronta un breve passaggio con domande, appunti o estratti pertinenti delle sole fonti selezionate. In originale il servizio di trascrizione riceve l’audio. Il video non viene messo in pausa quando appare un suggerimento.</p>
+      <section><label for="jevKey">Chiave Jev (TypeSafe)</label><select id="jevKey"></select></section>
+      <section id="jevPicker"><label for="jevModel">Modello Jev</label>
+        <div class="key-row"><input id="jevModel" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="jevList">
+          <button type="button" class="btn-secondary" aria-controls="jevList">Mostra tutti</button></div>
+        <div class="model-results" hidden><p class="hint" role="status"></p><ul id="jevList" role="listbox" aria-label="Modelli Jev" hidden></ul></div>
+      </section>
+      <fieldset><legend>Fonti da confrontare</legend><div id="jevSources"></div></fieldset>
+      <section><label for="studyFile">Aggiungi un documento di studio (.txt o .md, max 150 KB)</label>
+        <input id="studyFile" type="file" accept=".txt,.md,text/plain,text/markdown">
+        <p class="hint" id="materialStatus" role="status">Il testo viene conservato nel browser. Spunta il documento per usarlo.</p>
+      </section>
+    </div>
+    <div class="card"><div class="actions"><button class="btn-primary">Salva opzioni</button><span id="savedNote" role="status"></span></div>
+      <p class="hint">Il salvataggio applica le scelte anche alla sessione in corso. La modalità di avvio vale dal prossimo clic sull’icona. Si applicano le tariffe dei servizi scelti.</p>
     </div>
   </form>
   <footer><p>Un altro clic sull’icona termina la sessione. Dal menu dell’icona puoi scegliere l’altra modalità oppure «Segna qui» per prendere appunti anche senza acquisire audio.</p></footer>

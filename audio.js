@@ -196,9 +196,14 @@ export class VoicePlayback {
     this.auxiliary = auxiliary; // remains running for replay and answers during a pause
     this.nodes = new Set();
     this.auxNodes = new Set();
+    this.configure(settings);
+    this.clear();
+  }
+
+  configure(settings) {
     this.seconds = settings.replaySeconds;
     [this.minLead, this.maxLead] = LEADS[settings.bufferMode] || LEADS.balanced;
-    this.clear();
+    this.lead = Math.max(this.minLead, Math.min(this.maxLead, this.lead ?? this.minLead));
   }
 
   clear() {
@@ -208,6 +213,14 @@ export class VoicePlayback {
     this.next = 0;
     this.lead = this.minLead;
     this.lastAdjustment = 0;
+  }
+
+  discardQueued() {
+    const now = this.context.currentTime;
+    stopNodes(this.nodes);
+    this.history = this.history.filter(item => item.start < now);
+    for (const item of this.history) item.duration = Math.min(item.duration, (now - item.start) * item.rate);
+    this.next = 0;
   }
 
   schedule(bytes, due, rateHz) {

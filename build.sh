@@ -29,9 +29,12 @@ FILES=(
   manifest.json
   background.js
   settings.js
+  service-settings.js
   transcripts.js
   study-notes.js
   study-export.js
+  study-sources.js
+  study-suggestions.js
   session-results.js
   questions-panel.js
   insights.js
@@ -46,6 +49,8 @@ FILES=(
   options.html
   options.css
   options.js
+  profile-options.js
+  source-options.js
   model-picker.js
   panel.html
   panel.js

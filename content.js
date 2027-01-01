@@ -243,6 +243,12 @@
       return;
     }
     if (!sessionId || message.id !== sessionId) return;
+    if (message.type === 'suggestion-ready') {
+      // The host page can read its DOM. Keep the viewer's question and source
+      // in the extension panel; only announce that a suggestion is available.
+      showNoteToast('Un collegamento di studio è pronto nel pannello di A margine.');
+      return;
+    }
     if (message.type === 'snapshot') {
       respond(media.snapshot());
       return;
